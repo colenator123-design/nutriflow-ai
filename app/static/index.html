@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NutriFlow AI</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header>
+    <div class="eyebrow">GROUNDED NUTRITION ASSISTANT</div>
+    <h1>NutriFlow <span>AI</span></h1>
+    <p>有資料來源的飲食問答，以及不交給 AI 猜測的食物代換計算。</p>
+    <div class="api-key-box">
+      <input id="api-key" type="password" autocomplete="off" placeholder="部署環境 API Key（本機可留空）">
+      <button id="save-api-key" type="button">套用 Key</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="card wide">
+      <div class="section-title">
+        <div><span class="step">01</span><h2>匯入知識</h2></div>
+        <span class="badge">PDF → RAG</span>
+      </div>
+      <form id="upload-form" class="inline-form">
+        <input id="pdf-file" type="file" accept="application/pdf" required>
+        <button type="submit">匯入 PDF</button>
+      </form>
+      <p id="upload-result" class="status">尚未從介面匯入文件。</p>
+    </section>
+
+    <section class="card">
+      <div class="section-title">
+        <div><span class="step">02</span><h2>飲食 RAG</h2></div>
+        <span class="badge">附頁碼</span>
+      </div>
+      <form id="query-form">
+        <label for="question">你的問題</label>
+        <textarea id="question" rows="4" placeholder="例如：一份香蕉有多少公克與熱量？" required></textarea>
+        <button type="submit">查詢資料</button>
+      </form>
+      <div id="answer" class="result muted">回答會顯示在這裡。</div>
+    </section>
+
+    <section class="card">
+      <div class="section-title">
+        <div><span class="step">03</span><h2>食物代換</h2></div>
+        <span class="badge">Python 計算</span>
+      </div>
+      <form id="exchange-form">
+        <label for="source-food">原本的食物</label>
+        <input id="source-food" value="白飯" required>
+        <label for="source-amount">重量／容量</label>
+        <input id="source-amount" type="number" value="80" min="0.1" step="0.1" required>
+        <label for="target-food">想替換成</label>
+        <input id="target-food" value="地瓜" required>
+        <button type="submit">計算代換</button>
+      </form>
+      <div id="exchange-result" class="result muted">代換結果會顯示在這裡。</div>
+    </section>
+
+    <section class="card wide">
+      <div class="section-title">
+        <div><span class="step">04</span><h2>自然語言飲食紀錄</h2></div>
+        <span class="badge">需人工確認</span>
+      </div>
+      <form id="parse-form" class="inline-form grow">
+        <input id="meal-text" value="早餐吃80克白飯和60克雞胸肉" required>
+        <button type="submit">解析紀錄</button>
+      </form>
+      <div id="parse-result" class="result muted">解析後不會直接寫入，必須先確認。</div>
+      <div id="meal-confirm" class="confirm-panel hidden">
+        <label for="meal-name">餐別</label>
+        <select id="meal-name">
+          <option>早餐</option>
+          <option>午餐</option>
+          <option>晚餐</option>
+          <option>點心</option>
+        </select>
+        <button id="save-meal" type="button">確認並保存</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="section-title">
+        <div><span class="step">05</span><h2>每日份數目標</h2></div>
+        <span class="badge">由使用者設定</span>
+      </div>
+      <form id="targets-form" class="targets-grid">
+        <label>全榖雜糧類<input name="全榖雜糧類" type="number" min="0" max="30" step="0.5"></label>
+        <label>豆魚蛋肉類<input name="豆魚蛋肉類" type="number" min="0" max="30" step="0.5"></label>
+        <label>乳品類<input name="乳品類" type="number" min="0" max="30" step="0.5"></label>
+        <label>蔬菜類<input name="蔬菜類" type="number" min="0" max="30" step="0.5"></label>
+        <label>水果類<input name="水果類" type="number" min="0" max="30" step="0.5"></label>
+        <label>油脂與堅果類<input name="油脂與堅果類" type="number" min="0" max="30" step="0.5"></label>
+        <button type="submit">保存我的目標</button>
+      </form>
+      <p class="status">系統不會替你決定醫療或減重目標；請自行設定或使用營養師提供的份數。</p>
+    </section>
+
+    <section class="card">
+      <div class="section-title">
+        <div><span class="step">06</span><h2>今日摘要</h2></div>
+        <input id="summary-date" class="date-input" type="date">
+      </div>
+      <div id="daily-summary" class="result muted">正在載入…</div>
+    </section>
+  </main>
+
+  <footer>資料結果僅供飲食紀錄與教育用途，不能取代醫師或營養師建議。</footer>
+  <script src="/static/app.js"></script>
+</body>
+</html>
+

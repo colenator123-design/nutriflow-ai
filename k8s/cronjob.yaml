@@ -1,0 +1,64 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: nutriflow-daily-summary
+  namespace: nutriflow
+spec:
+  schedule: "0 21 * * *"
+  timeZone: Asia/Taipei
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: summary
+              image: ghcr.io/your-account/nutriflow-ai:latest
+              imagePullPolicy: IfNotPresent
+              command: ["python", "-m", "scripts.trigger_daily_summary"]
+              env:
+                - name: NUTRIFLOW_API_URL
+                  value: http://nutriflow-api:8000
+                - name: N8N_WEBHOOK_URL
+                  valueFrom:
+                    secretKeyRef:
+                      name: nutriflow-notifications
+                      key: n8n-webhook-url
+                      optional: true
+                - name: NUTRIFLOW_API_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: nutriflow-notifications
+                      key: api-key
+                      optional: true
+                - name: DISCORD_WEBHOOK_URL
+                  valueFrom:
+                    secretKeyRef:
+                      name: nutriflow-notifications
+                      key: discord-webhook-url
+                      optional: true
+              resources:
+                requests:
+                  cpu: 25m
+                  memory: 32Mi
+                limits:
+                  cpu: 100m
+                  memory: 128Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+
+

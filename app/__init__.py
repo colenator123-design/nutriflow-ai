@@ -1,0 +1,2 @@
+"""NutriFlow AI application package."""
+

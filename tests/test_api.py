@@ -1,0 +1,186 @@
+from __future__ import annotations
+
+import io
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+from pypdf import PdfWriter
+
+from app.config import settings
+from app.db import connect
+from app.main import app
+
+
+def test_health_and_seed_foods() -> None:
+    with TestClient(app) as client:
+        assert client.get("/health").json()["status"] == "ok"
+        foods = client.get("/api/foods").json()
+        assert any(food["name"] == "白飯" for food in foods)
+
+
+def test_exchange_rice_for_sweet_potato() -> None:
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/exchanges/calculate",
+            json={
+                "source_food": "白飯",
+                "source_amount": 80,
+                "target_food": "地瓜",
+            },
+        )
+    assert response.status_code == 200
+    result = response.json()
+    assert result["servings"] == 2
+    assert result["target_amount"] == 110
+
+
+def test_exchange_rejects_different_categories() -> None:
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/exchanges/calculate",
+            json={
+                "source_food": "白飯",
+                "source_amount": 40,
+                "target_food": "雞胸肉",
+            },
+        )
+    assert response.status_code == 400
+
+
+def test_protein_exchange_warns_when_fat_category_differs() -> None:
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/exchanges/calculate",
+            json={
+                "source_food": "雞胸肉",
+                "source_amount": 60,
+                "target_food": "傳統豆腐",
+            },
+        )
+    assert response.status_code == 200
+    result = response.json()
+    assert result["target_amount"] == 160
+    assert "不代表熱量相同" in result["warning"]
+
+
+def test_parse_natural_language_meal() -> None:
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/meals/parse",
+            json={"text": "早餐吃80克白飯和60克雞胸肉"},
+        )
+    items = {item["food_name"]: item for item in response.json()["items"]}
+    assert items["白飯"]["servings"] == 2
+    assert items["雞胸肉"]["servings"] == 2
+
+
+def test_rag_returns_page_citation() -> None:
+    with TestClient(app) as client:
+        with connect() as connection:
+            connection.execute(
+                """
+                INSERT OR REPLACE INTO document_chunks
+                    (source_name, page_number, chunk_index, content)
+                VALUES (?, ?, ?, ?)
+                """,
+                (
+                    "食物代換表.pdf",
+                    10,
+                    0,
+                    "香蕉每份可食量70公克，含碳水化合物15公克，熱量60大卡。",
+                ),
+            )
+        response = client.post(
+            "/api/knowledge/query",
+            json={"question": "香蕉一份多少公克？", "use_llm": False},
+        )
+    assert response.status_code == 200
+    result = response.json()
+    assert result["mode"] == "structured-rag"
+    assert result["citations"][0]["page_number"] == 10
+    assert "70公克" in result["answer"]
+    assert "60大卡" in result["answer"]
+
+
+def test_rejects_fake_pdf() -> None:
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/documents/upload",
+            files={"file": ("fake.pdf", b"not a pdf", "application/pdf")},
+        )
+    assert response.status_code == 400
+    assert "不是有效的 PDF" in response.json()["detail"]
+
+
+def test_accepts_small_real_pdf() -> None:
+    buffer = io.BytesIO()
+    writer = PdfWriter()
+    writer.add_blank_page(width=100, height=100)
+    writer.write(buffer)
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/documents/upload",
+            files={"file": ("notes.pdf", buffer.getvalue(), "application/pdf")},
+        )
+    assert response.status_code == 200
+    assert response.json()["pages"] == 1
+
+
+def test_ambiguous_household_unit_requires_confirmation() -> None:
+    with TestClient(app) as client:
+        result = client.post(
+            "/api/meals/parse", json={"text": "早餐吃兩片吐司"}
+        ).json()
+    assert result["items"][0]["confidence"] < 0.5
+    assert result["items"][0]["warning"]
+
+
+def test_meal_targets_summary_and_delete() -> None:
+    with TestClient(app) as client:
+        target_response = client.put(
+            "/api/settings/daily-targets",
+            json={"targets": {"全榖雜糧類": 4, "豆魚蛋肉類": 3}},
+        )
+        assert target_response.status_code == 200
+
+        meal_response = client.post(
+            "/api/meals",
+            json={
+                "eaten_at": "2026-12-20",
+                "meal_name": "午餐",
+                "raw_text": "80克白飯",
+                "items": [{"food_name": "白飯", "amount": 80}],
+            },
+        )
+        assert meal_response.status_code == 201
+        meal_id = meal_response.json()["id"]
+
+        summary = client.get("/api/meals/daily?day=2026-12-20").json()
+        assert summary["category_servings"]["全榖雜糧類"] == 2
+        assert summary["remaining_servings"]["全榖雜糧類"] == 2
+
+        assert client.delete(f"/api/meals/{meal_id}").status_code == 204
+        assert not client.get("/api/meals/daily?day=2026-12-20").json()["items"]
+
+
+def test_frontend_does_not_render_rag_with_inner_html() -> None:
+    source = Path("app/static/app.js").read_text(encoding="utf-8")
+    assert "innerHTML" not in source
+
+
+def test_optional_api_key_protects_api_but_not_health() -> None:
+    original = settings.api_key
+    object.__setattr__(settings, "api_key", "test-secret")
+    try:
+        with TestClient(app) as client:
+            assert client.get("/health").status_code == 200
+            assert client.get("/api/foods").status_code == 401
+            assert (
+                client.get(
+                    "/api/foods", headers={"X-API-Key": "test-secret"}
+                ).status_code
+                == 200
+            )
+    finally:
+        object.__setattr__(settings, "api_key", original)
+
