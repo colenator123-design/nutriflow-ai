@@ -34,7 +34,7 @@ LLM 擅長理解問題與整理文字，但不適合成為營養數字的唯一�
 需求：Python 3.10 以上與 [uv](https://docs.astral.sh/uv/)。
 
 ```bash
-git clone https://github.com/YOUR_ACCOUNT/nutriflow-ai.git
+git clone https://github.com/colenator123-design/nutriflow-ai.git
 cd nutriflow-ai
 uv sync --dev
 ./scripts/run_local.sh
