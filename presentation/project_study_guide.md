@@ -8,7 +8,7 @@
 FastAPI：驗證、分流、回傳
   ├─ 精確食物／代換 → food_service → 結構化資料 → Python 計算
   ├─ 文件問答       → document_service → Hybrid RAG → Ollama 整理
-  ├─ 飲食紀錄       → SQLite → 每日目標與剩餘份數
+  ├─ 飲食紀錄       → SQLite → 營養目標、剩餘量與常吃排序
   └─ 每日摘要       → K8s CronJob → n8n（優先）／Discord（fallback）
 ```
 
@@ -51,7 +51,7 @@ NutriFlow 是一個可信飲食 RAG 助理。我把 PDF 文件問答、精確食
 2. 解法：文件問題走 Hybrid RAG；精確數字走結構化資料與 Python；口語餐點需確認才寫入。
 3. 關鍵失敗：香蕉購買量 95 g 與可食量 70 g 被模型混淆，因此架構改為資料優先。
 4. 工程化：FastAPI、Ollama、SQLite/PVC、K8s Job/CronJob、n8n/Discord。
-5. 驗證：69 種食物、12 tests、79% coverage、Trivy 0 High/Critical，完整 K8s RAG 已實測。
+5. 驗證：69 種食物、13 tests、77% coverage、Trivy 0 High/Critical，完整 K8s RAG 已實測。
 6. 限制：SQLite 單 replica；要擴展先改 PostgreSQL/pgvector。
 
 ## Demo 順序（3–4 分鐘）

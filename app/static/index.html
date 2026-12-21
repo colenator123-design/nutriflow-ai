@@ -50,13 +50,14 @@
       </div>
       <form id="exchange-form">
         <label for="source-food">原本的食物</label>
-        <input id="source-food" value="白飯" required>
+        <input id="source-food" list="food-options" value="白飯" required>
         <label for="source-amount">重量／容量</label>
         <input id="source-amount" type="number" value="80" min="0.1" step="0.1" required>
         <label for="target-food">想替換成</label>
-        <input id="target-food" value="地瓜" required>
+        <input id="target-food" list="food-options" value="地瓜" required>
         <button type="submit">計算代換</button>
       </form>
+      <datalist id="food-options"></datalist>
       <div id="exchange-result" class="result muted">代換結果會顯示在這裡。</div>
     </section>
 
@@ -84,24 +85,34 @@
 
     <section class="card">
       <div class="section-title">
-        <div><span class="step">05</span><h2>每日份數目標</h2></div>
-        <span class="badge">由使用者設定</span>
+        <div><span class="step">05</span><h2>每日營養目標</h2></div>
+        <span class="badge">吃多少、還剩多少</span>
       </div>
-      <form id="targets-form" class="targets-grid">
-        <label>全榖雜糧類<input name="全榖雜糧類" type="number" min="0" max="30" step="0.5"></label>
-        <label>豆魚蛋肉類<input name="豆魚蛋肉類" type="number" min="0" max="30" step="0.5"></label>
-        <label>乳品類<input name="乳品類" type="number" min="0" max="30" step="0.5"></label>
-        <label>蔬菜類<input name="蔬菜類" type="number" min="0" max="30" step="0.5"></label>
-        <label>水果類<input name="水果類" type="number" min="0" max="30" step="0.5"></label>
-        <label>油脂與堅果類<input name="油脂與堅果類" type="number" min="0" max="30" step="0.5"></label>
+      <form id="nutrient-targets-form" class="targets-grid">
+        <label>熱量（kcal）<input name="calories" type="number" min="0" max="10000" step="10" placeholder="例如 2000"></label>
+        <label>蛋白質（g）<input name="protein_g" type="number" min="0" max="1000" step="1" placeholder="例如 120"></label>
+        <label>碳水化合物（g）<input name="carbs_g" type="number" min="0" max="1500" step="1" placeholder="例如 250"></label>
+        <label>脂肪（g）<input name="fat_g" type="number" min="0" max="500" step="1" placeholder="例如 60"></label>
         <button type="submit">保存我的目標</button>
       </form>
-      <p class="status">系統不會替你決定醫療或減重目標；請自行設定或使用營養師提供的份數。</p>
+      <p id="nutrient-target-status" class="status">請自行設定，或使用營養師提供的每日目標；系統不會替你決定醫療或減重目標。</p>
     </section>
 
     <section class="card">
       <div class="section-title">
-        <div><span class="step">06</span><h2>今日摘要</h2></div>
+        <div><span class="step">06</span><h2>常吃與推薦食物</h2></div>
+        <span class="badge">依收藏與使用次數排序</span>
+      </div>
+      <form id="favorite-form" class="inline-form">
+        <input id="favorite-food" list="food-options" placeholder="搜尋食物並加入常吃" required>
+        <button type="submit">加入常吃</button>
+      </form>
+      <div id="food-suggestions" class="food-suggestions result muted">正在載入推薦…</div>
+    </section>
+
+    <section class="card wide">
+      <div class="section-title">
+        <div><span class="step">07</span><h2>今日營養摘要</h2></div>
         <input id="summary-date" class="date-input" type="date">
       </div>
       <div id="daily-summary" class="result muted">正在載入…</div>

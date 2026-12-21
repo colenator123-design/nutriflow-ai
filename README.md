@@ -11,7 +11,8 @@ NutriFlow AI 是一個以可信營養文件為依據的飲食助理。它把「�
 - 依 69 種人工核對的結構化食物資料進行等份代換。
 - 將簡單的自然語言飲食敘述解析成待確認的紀錄。
 - 從網頁確認、保存及刪除飲食紀錄。
-- 自行設定每日食物類別目標，查看已記錄與剩餘份數。
+- 自行設定每日熱量、蛋白質、碳水與脂肪目標，查看已食用與剩餘量。
+- 收藏常吃食物，並依收藏與實際記錄次數優先推薦。
 - 由 Kubernetes CronJob 將每日摘要送到 n8n 或 Discord。
 - 使用 Docker、Kubernetes、GitHub Actions 和 Trivy 建立部署與安全掃描流程。
 
@@ -110,12 +111,14 @@ curl -X POST http://127.0.0.1:8000/api/meals/parse \
 | POST | `/api/documents/upload` | 上傳並索引 PDF |
 | POST | `/api/knowledge/query` | RAG 查詢與頁碼引用 |
 | GET | `/api/foods` | 查詢結構化食物資料 |
+| GET | `/api/foods/recommendations` | 依收藏與使用次數取得食物推薦 |
+| PUT | `/api/foods/{id}/favorite` | 加入或移除常吃食物 |
 | POST | `/api/exchanges/calculate` | 同類食物等份代換 |
 | POST | `/api/meals/parse` | 自然語言解析預覽 |
 | POST | `/api/meals` | 確認後建立飲食紀錄 |
 | DELETE | `/api/meals/{id}` | 刪除整筆飲食紀錄 |
 | GET | `/api/meals/daily` | 每日飲食彙整 |
-| GET/PUT | `/api/settings/daily-targets` | 讀取或更新使用者設定的份數目標 |
+| GET/PUT | `/api/settings/nutrient-targets` | 讀取或更新每日營養素目標 |
 
 ## 測試
 
@@ -124,7 +127,7 @@ uv run ruff check app scripts tests
 uv run pytest --cov=app --cov-fail-under=70
 ```
 
-目前有 12 個測試，涵蓋健康檢查、食物代換、不同脂肪分類提示、自然語言解析、模糊單位、PDF 檔頭驗證、飲食 CRUD、每日目標、RAG 頁碼引用、API Key 與前端 XSS 防護。測試覆蓋率目前約 79%。
+目前有 13 個測試，涵蓋健康檢查、食物代換、不同脂肪分類提示、自然語言解析、模糊單位、PDF 檔頭驗證、飲食 CRUD、營養目標、常吃食物推薦、RAG 頁碼引用、API Key 與前端 XSS 防護。
 
 ## Docker
 

@@ -135,11 +135,18 @@ def test_ambiguous_household_unit_requires_confirmation() -> None:
     assert result["items"][0]["warning"]
 
 
-def test_meal_targets_summary_and_delete() -> None:
+def test_meal_nutrient_targets_summary_and_delete() -> None:
     with TestClient(app) as client:
         target_response = client.put(
-            "/api/settings/daily-targets",
-            json={"targets": {"全榖雜糧類": 4, "豆魚蛋肉類": 3}},
+            "/api/settings/nutrient-targets",
+            json={
+                "targets": {
+                    "calories": 500,
+                    "protein_g": 20,
+                    "carbs_g": 60,
+                    "fat_g": 20,
+                }
+            },
         )
         assert target_response.status_code == 200
 
@@ -157,10 +164,43 @@ def test_meal_targets_summary_and_delete() -> None:
 
         summary = client.get("/api/meals/daily?day=2026-12-20").json()
         assert summary["category_servings"]["全榖雜糧類"] == 2
-        assert summary["remaining_servings"]["全榖雜糧類"] == 2
+        assert summary["estimated_totals"]["calories"] == 140
+        assert summary["estimated_totals"]["carbs_g"] == 30
+        assert summary["remaining_nutrients"]["calories"] == 360
+        assert summary["remaining_nutrients"]["protein_g"] == 16
 
         assert client.delete(f"/api/meals/{meal_id}").status_code == 204
         assert not client.get("/api/meals/daily?day=2026-12-20").json()["items"]
+
+
+def test_favorites_and_usage_drive_recommendations() -> None:
+    with TestClient(app) as client:
+        foods = client.get("/api/foods").json()
+        banana = next(food for food in foods if food["name"] == "香蕉")
+        favorite = client.put(
+            f"/api/foods/{banana['id']}/favorite",
+            json={"is_favorite": True},
+        )
+        assert favorite.status_code == 200
+        assert favorite.json()["is_favorite"] is True
+
+        meal = client.post(
+            "/api/meals",
+            json={
+                "eaten_at": "2026-12-21",
+                "meal_name": "點心",
+                "raw_text": "70克香蕉",
+                "items": [{"food_name": "香蕉", "amount": 70}],
+            },
+        )
+        assert meal.status_code == 201
+
+        recommendations = client.get(
+            "/api/foods/recommendations?category=水果類&limit=3"
+        ).json()
+        assert recommendations[0]["name"] == "香蕉"
+        assert recommendations[0]["is_favorite"] is True
+        assert recommendations[0]["use_count"] >= 1
 
 
 def test_frontend_does_not_render_rag_with_inner_html() -> None:

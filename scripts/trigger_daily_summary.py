@@ -18,10 +18,22 @@ with urllib.request.urlopen(api_request, timeout=30) as response:
 lines = [f"NutriFlow 飲食摘要｜{report_date}"]
 if not summary["items"]:
     lines.append("今天尚未建立飲食紀錄。")
-for category, consumed in summary["category_servings"].items():
-    remaining = summary["remaining_servings"].get(category)
-    suffix = "" if remaining is None else f"，剩餘 {remaining:g} 份"
-    lines.append(f"• {category}：已記錄 {consumed:g} 份{suffix}")
+nutrient_labels = {
+    "calories": ("熱量", "kcal"),
+    "protein_g": ("蛋白質", "g"),
+    "carbs_g": ("碳水化合物", "g"),
+    "fat_g": ("脂肪", "g"),
+}
+for nutrient, (label, unit) in nutrient_labels.items():
+    consumed = summary["estimated_totals"].get(nutrient, 0)
+    remaining = summary["remaining_nutrients"].get(nutrient)
+    if remaining is None:
+        suffix = "，尚未設定目標"
+    elif remaining >= 0:
+        suffix = f"，剩餘 {remaining:g} {unit}"
+    else:
+        suffix = f"，已超過 {abs(remaining):g} {unit}"
+    lines.append(f"• {label}：已食用 {consumed:g} {unit}{suffix}")
 message = "\n".join(lines)
 
 

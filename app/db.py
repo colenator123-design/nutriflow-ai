@@ -62,6 +62,19 @@ CREATE TABLE IF NOT EXISTS daily_targets (
     category TEXT PRIMARY KEY,
     servings REAL NOT NULL CHECK(servings >= 0)
 );
+
+CREATE TABLE IF NOT EXISTS daily_nutrient_targets (
+    nutrient TEXT PRIMARY KEY,
+    amount REAL NOT NULL CHECK(amount >= 0)
+);
+
+CREATE TABLE IF NOT EXISTS food_preferences (
+    food_id INTEGER PRIMARY KEY,
+    is_favorite INTEGER NOT NULL DEFAULT 0 CHECK(is_favorite IN (0, 1)),
+    use_count INTEGER NOT NULL DEFAULT 0 CHECK(use_count >= 0),
+    last_used_at TEXT,
+    FOREIGN KEY(food_id) REFERENCES foods(id) ON DELETE CASCADE
+);
 """
 
 

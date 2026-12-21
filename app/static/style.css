@@ -63,6 +63,26 @@ button:hover { background: var(--green); border-color: var(--green); }
 .targets-grid button { grid-column: 1 / -1; }
 .date-input { width: auto; padding: 7px 9px; }
 .summary-row { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--line); padding: 8px 0; }
+.food-suggestions { display: grid; gap: 8px; }
+.suggestion-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.suggestion-row:last-child { border-bottom: 0; padding-bottom: 0; }
+.food-choice { background: white; color: var(--ink); border-color: var(--line); text-align: left; }
+.usage-count { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.favorite { background: transparent; color: var(--green); border-color: #a8cbb8; padding: 8px 10px; font-size: 12px; }
+.favorite.active { background: #edf5e5; }
+.nutrient-summary-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 14px 0; }
+.nutrient-card { display: grid; gap: 7px; padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: white; }
+.nutrient-consumed { font-size: 18px; font-weight: 700; }
+.remaining { color: var(--green); font-size: 12px; }
+.over-target { color: #9b2c2c; font-size: 12px; font-weight: 700; }
+progress { width: 100%; accent-color: var(--green); }
 .danger { background: transparent; color: #9b2c2c; border-color: #d7aaaa; padding: 6px 10px; font-size: 12px; }
 footer { padding: 34px 0 60px; color: var(--muted); font-size: 13px; }
 @media (max-width: 720px) {
@@ -73,5 +93,8 @@ footer { padding: 34px 0 60px; color: var(--muted); font-size: 13px; }
   .api-key-box { grid-template-columns: 1fr; }
   .targets-grid { grid-template-columns: 1fr; }
   .targets-grid button { grid-column: auto; }
+  .suggestion-row { grid-template-columns: 1fr auto; }
+  .usage-count { grid-column: 1 / -1; }
+  .nutrient-summary-grid { grid-template-columns: 1fr 1fr; }
 }
 

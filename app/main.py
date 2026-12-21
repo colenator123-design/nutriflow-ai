@@ -19,19 +19,25 @@ from app.food_service import (
     daily_summary,
     delete_meal,
     get_daily_targets,
+    get_nutrient_targets,
     list_foods,
     parse_meal,
+    recommend_foods,
     set_daily_targets,
+    set_food_favorite,
+    set_nutrient_targets,
 )
 from app.schemas import (
     DailyTargetsUpdate,
     ExchangeRequest,
     ExchangeResult,
+    FavoriteUpdate,
     KnowledgeAnswer,
     KnowledgeQuery,
     MealCreate,
     MealParseRequest,
     MealParseResult,
+    NutrientTargetsUpdate,
 )
 
 
@@ -73,6 +79,20 @@ def health() -> dict[str, str]:
 @app.get("/api/foods")
 def foods(query: str = Query(default="", max_length=100)) -> list[dict]:
     return list_foods(query)
+
+
+@app.get("/api/foods/recommendations")
+def food_recommendations(
+    category: str = Query(default="", max_length=100),
+    exclude: str = Query(default="", max_length=100),
+    limit: int = Query(default=8, ge=1, le=20),
+) -> list[dict]:
+    return recommend_foods(category, exclude, limit)
+
+
+@app.put("/api/foods/{food_id}/favorite")
+def food_favorite(food_id: int, payload: FavoriteUpdate) -> dict:
+    return set_food_favorite(food_id, payload.is_favorite)
 
 
 @app.post("/api/documents/upload")
@@ -135,4 +155,14 @@ def daily_targets_get() -> dict[str, dict[str, float]]:
 @app.put("/api/settings/daily-targets")
 def daily_targets_put(payload: DailyTargetsUpdate) -> dict[str, dict[str, float]]:
     return {"targets": set_daily_targets(payload.targets)}
+
+
+@app.get("/api/settings/nutrient-targets")
+def nutrient_targets_get() -> dict[str, dict[str, float]]:
+    return {"targets": get_nutrient_targets()}
+
+
+@app.put("/api/settings/nutrient-targets")
+def nutrient_targets_put(payload: NutrientTargetsUpdate) -> dict[str, dict[str, float]]:
+    return {"targets": set_nutrient_targets(payload.targets)}
 

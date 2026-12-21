@@ -20,12 +20,23 @@ from app.schemas import (
 def _serialize_food(row: object) -> dict:
     food = dict(row)  # type: ignore[arg-type]
     food["aliases"] = json.loads(food["aliases"])
+    if "is_favorite" in food:
+        food["is_favorite"] = bool(food["is_favorite"])
     return food
 
 
 def list_foods(query: str = "") -> list[dict]:
     with connect() as connection:
-        rows = connection.execute("SELECT * FROM foods ORDER BY category, name").fetchall()
+        rows = connection.execute(
+            """
+            SELECT f.*, COALESCE(fp.is_favorite, 0) AS is_favorite,
+                   COALESCE(fp.use_count, 0) AS use_count,
+                   fp.last_used_at
+            FROM foods f
+            LEFT JOIN food_preferences fp ON fp.food_id = f.id
+            ORDER BY is_favorite DESC, use_count DESC, f.category, f.name
+            """
+        ).fetchall()
     foods = [_serialize_food(row) for row in rows]
     normalized = query.strip().lower()
     if not normalized:
@@ -37,6 +48,35 @@ def list_foods(query: str = "") -> list[dict]:
         or any(normalized in alias.lower() for alias in food["aliases"])
         or normalized in food["category"].lower()
     ]
+
+
+def set_food_favorite(food_id: int, is_favorite: bool) -> dict:
+    with connect() as connection:
+        food = connection.execute("SELECT id FROM foods WHERE id = ?", (food_id,)).fetchone()
+        if food is None:
+            raise HTTPException(status_code=404, detail="找不到這個食物")
+        connection.execute(
+            """
+            INSERT INTO food_preferences (food_id, is_favorite)
+            VALUES (?, ?)
+            ON CONFLICT(food_id) DO UPDATE SET is_favorite=excluded.is_favorite
+            """,
+            (food_id, int(is_favorite)),
+        )
+    return next(food for food in list_foods() if food["id"] == food_id)
+
+
+def recommend_foods(
+    category: str = "", exclude: str = "", limit: int = 8
+) -> list[dict]:
+    foods = list_foods()
+    if category:
+        base = _base_category(category)
+        foods = [food for food in foods if _base_category(food["category"]) == base]
+    if exclude:
+        excluded = exclude.strip().lower()
+        foods = [food for food in foods if food["name"].lower() != excluded]
+    return foods[:limit]
 
 
 def resolve_food(name: str) -> dict:
@@ -208,6 +248,16 @@ def create_meal(payload: MealCreate) -> dict:
                 """,
                 (meal_id, food["id"], item.amount, food["serving_unit"], servings),
             )
+            connection.execute(
+                """
+                INSERT INTO food_preferences (food_id, use_count, last_used_at)
+                VALUES (?, 1, CURRENT_TIMESTAMP)
+                ON CONFLICT(food_id) DO UPDATE SET
+                    use_count=food_preferences.use_count + 1,
+                    last_used_at=CURRENT_TIMESTAMP
+                """,
+                (food["id"],),
+            )
             result_items.append(
                 {
                     "food_name": food["name"],
@@ -251,6 +301,27 @@ def set_daily_targets(targets: dict[str, float]) -> dict[str, float]:
     return get_daily_targets()
 
 
+def get_nutrient_targets() -> dict[str, float]:
+    with connect() as connection:
+        rows = connection.execute(
+            "SELECT nutrient, amount FROM daily_nutrient_targets ORDER BY nutrient"
+        ).fetchall()
+    return {row["nutrient"]: row["amount"] for row in rows}
+
+
+def set_nutrient_targets(targets: dict[str, float]) -> dict[str, float]:
+    with connect() as connection:
+        for nutrient, amount in targets.items():
+            connection.execute(
+                """
+                INSERT INTO daily_nutrient_targets (nutrient, amount) VALUES (?, ?)
+                ON CONFLICT(nutrient) DO UPDATE SET amount=excluded.amount
+                """,
+                (nutrient, amount),
+            )
+    return get_nutrient_targets()
+
+
 def daily_summary(day: date) -> dict:
     with connect() as connection:
         rows = connection.execute(
@@ -278,18 +349,26 @@ def daily_summary(day: date) -> dict:
         for key in ("protein_g", "fat_g", "carbs_g", "calories"):
             totals[key] += item[key] * servings
         items.append(item)
-    targets = get_daily_targets()
-    remaining = {
+    category_targets = get_daily_targets()
+    remaining_servings = {
         category: round(max(0.0, target - categories.get(category, 0.0)), 2)
-        for category, target in targets.items()
+        for category, target in category_targets.items()
+    }
+    nutrient_targets = get_nutrient_targets()
+    estimated_totals = {key: round(value, 1) for key, value in totals.items()}
+    remaining_nutrients = {
+        nutrient: round(target - totals.get(nutrient, 0.0), 1)
+        for nutrient, target in nutrient_targets.items()
     }
     return {
         "date": day.isoformat(),
         "items": items,
         "category_servings": {key: round(value, 2) for key, value in categories.items()},
-        "targets": targets,
-        "remaining_servings": remaining,
-        "estimated_totals": {key: round(value, 1) for key, value in totals.items()},
+        "targets": category_targets,
+        "remaining_servings": remaining_servings,
+        "nutrient_targets": nutrient_targets,
+        "remaining_nutrients": remaining_nutrients,
+        "estimated_totals": estimated_totals,
         "notice": "數值依食物代換表估算，不能取代醫師或營養師建議。",
     }
 

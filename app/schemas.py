@@ -99,3 +99,28 @@ class DailyTargetsUpdate(BaseModel):
             raise ValueError("每日份數必須介於 0 到 30")
         return value
 
+
+class NutrientTargetsUpdate(BaseModel):
+    targets: dict[str, float]
+
+    @field_validator("targets")
+    @classmethod
+    def validate_targets(cls, value: dict[str, float]) -> dict[str, float]:
+        allowed = {"calories", "protein_g", "carbs_g", "fat_g"}
+        unknown = set(value) - allowed
+        if unknown:
+            raise ValueError(f"不支援的營養素：{', '.join(sorted(unknown))}")
+        limits = {
+            "calories": 10000,
+            "protein_g": 1000,
+            "carbs_g": 1500,
+            "fat_g": 500,
+        }
+        if any(amount < 0 or amount > limits[nutrient] for nutrient, amount in value.items()):
+            raise ValueError("營養目標超出可接受範圍")
+        return value
+
+
+class FavoriteUpdate(BaseModel):
+    is_favorite: bool
+

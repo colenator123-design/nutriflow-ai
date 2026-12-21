@@ -174,7 +174,7 @@ def build():
     slide = new_slide(prs, "問題不是缺少飲食資訊，而是資訊難以信任與使用", "Problem Statement", 2)
     add_box_text(slide, "01  資料難查", "食物代換表是 PDF；使用者要翻頁、找欄位，無法用自然語言快速查詢。", .7, 1.82, 3.72, 2.05, GREEN)
     add_box_text(slide, "02  LLM 會猜", "通用模型可能把購買重量、可食重量或不同食物分類混在一起。", 4.8, 1.82, 3.72, 2.05, RED)
-    add_box_text(slide, "03  知道卻做不到", "查完資料後仍要手算代換、記錄餐點，再自行整理每日剩餘份數。", 8.9, 1.82, 3.72, 2.05, ORANGE)
+    add_box_text(slide, "03  知道卻做不到", "查完資料後仍要手算代換、記錄餐點，再自行整理每日營養素剩餘量。", 8.9, 1.82, 3.72, 2.05, ORANGE)
     add_box(slide, .7, 4.35, 11.92, 1.5, PALE, PALE)
     add_text(slide, "因此我把需求拆成三種不同工作", 1.0, 4.64, 3.5, .32, 17, INK, True)
     add_rich_text(slide, [("文件問題 → ", GRAY, False), ("RAG", GREEN, True)], 4.55, 4.56, 2.25, .45, 18)
@@ -189,7 +189,7 @@ def build():
         ("2", "自然語言查詢", "混合檢索\n附來源回答"),
         ("3", "食物代換", "同類食物\n程式精確換算"),
         ("4", "餐點確認", "解析口語輸入\n人工確認後寫入"),
-        ("5", "每日摘要", "K8s CronJob\n送 n8n / Discord"),
+        ("5", "個人化摘要", "營養剩餘量\n常吃食物優先"),
     ]
     xs = [.75, 3.18, 5.61, 8.04, 10.47]
     for i, ((num, title, body), x) in enumerate(zip(steps, xs)):
@@ -213,14 +213,15 @@ def build():
         "回答附文件頁碼",
         "代換由 Python 計算",
         "低信心輸入不自動保存",
+        "營養目標與常吃推薦",
         "API Key 只留在 session",
     ]
     y = 2.72
     for b in bullets:
         add_text(slide, "●", 9.52, y, .24, .25, 11, MINT, True)
         add_text(slide, b, 9.82, y - .02, 2.45, .46, 14, WHITE)
-        y += .65
-    add_pill(slide, "真實 K8s 環境截圖", 9.52, 5.95, 2.25, .38, MINT, GREEN, 11)
+        y += .55
+    add_pill(slide, "真實 K8s 環境截圖", 9.52, 6.08, 2.25, .38, MINT, GREEN, 11)
 
     # 5 — principle
     slide = new_slide(prs, "最重要的設計決策：LLM 不負責算數字", "Design Principle", 5)
@@ -329,7 +330,7 @@ def build():
     nodes = [
         ("Meal DB", "當日飲食紀錄", .72, INK),
         ("K8s CronJob", "定時觸發摘要", 3.2, GREEN),
-        ("NutriFlow API", "計算已吃／剩餘份數", 5.68, BLUE),
+        ("NutriFlow API", "計算已吃／剩餘營養", 5.68, BLUE),
         ("n8n", "格式化、條件分流", 8.16, ORANGE),
         ("Discord", "推送提醒", 10.64, INK),
     ]
@@ -398,8 +399,8 @@ def build():
     slide = new_slide(prs, "目前做到什麼程度：用可重現的結果回答", "Verification", 13)
     metrics = [
         ("69", "種人工核對食物"),
-        ("12", "個自動化測試"),
-        ("79%", "測試覆蓋率"),
+        ("13", "個自動化測試"),
+        ("77%", "測試覆蓋率"),
         ("0", "High / Critical 漏洞"),
     ]
     xs = [.76, 3.85, 6.94, 10.03]
