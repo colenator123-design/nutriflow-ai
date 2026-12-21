@@ -26,6 +26,8 @@ spec:
           imagePullPolicy: IfNotPresent
           command: ["python", "-m", "scripts.discord_bot"]
           env:
+            - name: PYTHONUNBUFFERED
+              value: "1"
             - name: NUTRIFLOW_API_URL
               value: http://nutriflow-api:8000
             - name: NUTRIFLOW_API_KEY
@@ -56,8 +58,8 @@ spec:
               cpu: 25m
               memory: 64Mi
             limits:
-              cpu: 200m
-              memory: 192Mi
+              cpu: 500m
+              memory: 256Mi
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

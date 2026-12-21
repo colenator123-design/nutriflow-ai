@@ -37,7 +37,9 @@ class NutriFlowAPI:
 
 
 api = NutriFlowAPI()
-intents = discord.Intents.none()
+intents = discord.Intents.default()
+intents.message_content = False
+intents.members = False
 client = discord.Client(intents=intents)
 tree = app_commands.CommandTree(client)
 commands_synced = False
@@ -129,8 +131,19 @@ async def on_ready() -> None:
         else:
             await tree.sync()
         commands_synced = True
+    # Warm Discord's REST session before the first interaction. Discord requires
+    # an acknowledgement within three seconds, so the first command should not
+    # pay DNS/TLS setup costs.
+    await client.application_info()
     await client.change_presence(activity=discord.Game(name="/nutriflow_help"))
     print(f"NutriFlow Discord bot ready as {client.user}")
+
+
+@client.event
+async def on_interaction(interaction: discord.Interaction) -> None:
+    age = (discord.utils.utcnow() - interaction.created_at).total_seconds()
+    command_name = interaction.command.name if interaction.command else "component"
+    print(f"Discord interaction received: {command_name}, age={age:.3f}s")
 
 
 @tree.command(name="today", description="查看今天的營養攝取、剩餘量與超標狀態")
@@ -300,7 +313,7 @@ async def command_error(
 def main() -> None:
     if not BOT_TOKEN:
         raise RuntimeError("DISCORD_BOT_TOKEN is required")
-    client.run(BOT_TOKEN, log_handler=None)
+    client.run(BOT_TOKEN)
 
 
 if __name__ == "__main__":
