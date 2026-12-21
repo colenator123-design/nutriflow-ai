@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import math
 import re
 from collections import defaultdict
 from datetime import date
@@ -77,6 +78,71 @@ def recommend_foods(
         excluded = exclude.strip().lower()
         foods = [food for food in foods if food["name"].lower() != excluded]
     return foods[:limit]
+
+
+def smart_recommendations(day: date, limit: int = 5) -> list[dict]:
+    summary = daily_summary(day)
+    remaining = summary["remaining_nutrients"]
+    foods = list_foods()
+    weights = {"protein_g": 2.0, "carbs_g": 1.0, "fat_g": 0.8, "calories": 0.5}
+    labels = {
+        "protein_g": "蛋白質",
+        "carbs_g": "碳水",
+        "fat_g": "脂肪",
+        "calories": "熱量",
+    }
+    ranked = []
+    for food in foods:
+        preference_score = (1.5 if food["is_favorite"] else 0.0) + min(
+            math.log1p(food["use_count"]) * 0.35, 1.2
+        )
+        nutrition_score = 0.0
+        contributions: list[tuple[float, str]] = []
+        for nutrient, weight in weights.items():
+            deficit = remaining.get(nutrient)
+            amount = float(food[nutrient])
+            if deficit is None or deficit <= 0 or amount <= 0:
+                continue
+            fit = min(amount / deficit, 1.0)
+            contribution = fit * weight
+            nutrition_score += contribution
+            contributions.append((contribution, labels[nutrient]))
+
+        # Avoid recommending one serving that substantially exceeds a remaining
+        # target, while still allowing favorite/history signals to matter.
+        penalty = 0.0
+        for nutrient in ("calories", "fat_g", "carbs_g"):
+            deficit = remaining.get(nutrient)
+            if deficit is not None and deficit >= 0 and food[nutrient] > deficit:
+                penalty += min((food[nutrient] - deficit) / max(deficit, 1), 2.0) * 0.35
+
+        score = preference_score + nutrition_score - penalty
+        reason_parts = []
+        if food["is_favorite"]:
+            reason_parts.append("你的收藏")
+        if food["use_count"]:
+            reason_parts.append(f"記錄過 {food['use_count']} 次")
+        if contributions:
+            contributions.sort(reverse=True)
+            reason_parts.append(f"可補充{contributions[0][1]}")
+        if not reason_parts:
+            reason_parts.append("同份量資料完整，可直接記錄")
+        ranked.append(
+            {
+                **food,
+                "recommendation_score": round(score, 3),
+                "reason": "、".join(reason_parts),
+            }
+        )
+    ranked.sort(
+        key=lambda food: (
+            -food["recommendation_score"],
+            -int(food["is_favorite"]),
+            -food["use_count"],
+            food["name"],
+        )
+    )
+    return ranked[:limit]
 
 
 def resolve_food(name: str) -> dict:

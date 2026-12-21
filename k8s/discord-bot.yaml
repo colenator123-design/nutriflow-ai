@@ -1,0 +1,66 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nutriflow-discord-bot
+  namespace: nutriflow
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: nutriflow-discord-bot
+  template:
+    metadata:
+      labels:
+        app: nutriflow-discord-bot
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: bot
+          image: ghcr.io/your-account/nutriflow-ai:latest
+          imagePullPolicy: IfNotPresent
+          command: ["python", "-m", "scripts.discord_bot"]
+          env:
+            - name: NUTRIFLOW_API_URL
+              value: http://nutriflow-api:8000
+            - name: NUTRIFLOW_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: nutriflow-notifications
+                  key: api-key
+                  optional: true
+            - name: DISCORD_BOT_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: nutriflow-notifications
+                  key: discord-bot-token
+            - name: DISCORD_GUILD_ID
+              valueFrom:
+                secretKeyRef:
+                  name: nutriflow-notifications
+                  key: discord-guild-id
+                  optional: true
+          resources:
+            requests:
+              cpu: 25m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 192Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
+

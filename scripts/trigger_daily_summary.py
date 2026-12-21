@@ -5,6 +5,8 @@ import os
 import urllib.request
 from datetime import date
 
+from scripts.discord_common import format_daily_summary
+
 base_url = os.getenv("NUTRIFLOW_API_URL", "http://nutriflow-api:8000").rstrip("/")
 report_date = date.today().isoformat()
 url = f"{base_url}/api/meals/daily?day={report_date}"
@@ -15,33 +17,15 @@ if api_key:
 with urllib.request.urlopen(api_request, timeout=30) as response:
     summary = json.load(response)
 
-lines = [f"NutriFlow 飲食摘要｜{report_date}"]
-if not summary["items"]:
-    lines.append("今天尚未建立飲食紀錄。")
-nutrient_labels = {
-    "calories": ("熱量", "kcal"),
-    "protein_g": ("蛋白質", "g"),
-    "carbs_g": ("碳水化合物", "g"),
-    "fat_g": ("脂肪", "g"),
-}
-for nutrient, (label, unit) in nutrient_labels.items():
-    consumed = summary["estimated_totals"].get(nutrient, 0)
-    remaining = summary["remaining_nutrients"].get(nutrient)
-    if remaining is None:
-        suffix = "，尚未設定目標"
-    elif remaining >= 0:
-        suffix = f"，剩餘 {remaining:g} {unit}"
-    else:
-        suffix = f"，已超過 {abs(remaining):g} {unit}"
-    lines.append(f"• {label}：已食用 {consumed:g} {unit}{suffix}")
-message = "\n".join(lines)
+message = format_daily_summary(summary)
 
 
-def post_json(target_url: str, payload: dict) -> None:
+def post_json(target_url: str, payload: dict, extra_headers: dict | None = None) -> None:
+    headers = {"Content-Type": "application/json", **(extra_headers or {})}
     request = urllib.request.Request(
         target_url,
         data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
+        headers=headers,
         method="POST",
     )
     with urllib.request.urlopen(request, timeout=30) as response:
@@ -51,7 +35,16 @@ def post_json(target_url: str, payload: dict) -> None:
 
 n8n_webhook = os.getenv("N8N_WEBHOOK_URL", "")
 discord_webhook = os.getenv("DISCORD_WEBHOOK_URL", "")
-if n8n_webhook:
+discord_bot_token = os.getenv("DISCORD_BOT_TOKEN", "")
+discord_channel_id = os.getenv("DISCORD_CHANNEL_ID", "")
+if discord_bot_token and discord_channel_id:
+    post_json(
+        f"https://discord.com/api/v10/channels/{discord_channel_id}/messages",
+        {"content": message, "allowed_mentions": {"parse": []}},
+        {"Authorization": f"Bot {discord_bot_token}"},
+    )
+    print("Daily summary delivered by Discord bot")
+elif n8n_webhook:
     post_json(
         n8n_webhook,
         {

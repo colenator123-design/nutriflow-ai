@@ -14,6 +14,7 @@ NutriFlow AI 是一個以可信營養文件為依據的飲食助理。它把「�
 - 自行設定每日熱量、蛋白質、碳水與脂肪目標，查看已食用與剩餘量。
 - 收藏常吃食物，並依收藏與實際記錄次數優先推薦。
 - 由 Kubernetes CronJob 將每日摘要送到 n8n 或 Discord。
+- 提供完整 Discord Bot：Slash Commands、餐點確認按鈕、營養摘要與個人化推薦。
 - 使用 Docker、Kubernetes、GitHub Actions 和 Trivy 建立部署與安全掃描流程。
 
 > 本專案用於飲食紀錄與軟體工程展示，不提供疾病診斷、治療或個人醫療營養處方。
@@ -112,6 +113,7 @@ curl -X POST http://127.0.0.1:8000/api/meals/parse \
 | POST | `/api/knowledge/query` | RAG 查詢與頁碼引用 |
 | GET | `/api/foods` | 查詢結構化食物資料 |
 | GET | `/api/foods/recommendations` | 依收藏與使用次數取得食物推薦 |
+| GET | `/api/foods/smart-recommendations` | 依當日剩餘營養與使用習慣排序推薦 |
 | PUT | `/api/foods/{id}/favorite` | 加入或移除常吃食物 |
 | POST | `/api/exchanges/calculate` | 同類食物等份代換 |
 | POST | `/api/meals/parse` | 自然語言解析預覽 |
@@ -127,7 +129,7 @@ uv run ruff check app scripts tests
 uv run pytest --cov=app --cov-fail-under=70
 ```
 
-目前有 13 個測試，涵蓋健康檢查、食物代換、不同脂肪分類提示、自然語言解析、模糊單位、PDF 檔頭驗證、飲食 CRUD、營養目標、常吃食物推薦、RAG 頁碼引用、API Key 與前端 XSS 防護。
+目前有 14 個測試，涵蓋健康檢查、食物代換、不同脂肪分類提示、自然語言解析、模糊單位、PDF 檔頭驗證、飲食 CRUD、營養目標、常吃食物推薦、Discord 摘要格式、RAG 頁碼引用、API Key 與前端 XSS 防護。
 
 ## Docker
 
@@ -173,7 +175,39 @@ cp k8s/secret.example.yaml k8s/secret.yaml
 kubectl apply -f k8s/secret.yaml
 ```
 
-若兩者都有設定，CronJob 優先呼叫 n8n，並傳送 `idempotency_key`、完整摘要與可直接發送的訊息；沒有設定 n8n 時才直接呼叫 Discord。
+CronJob 的通知順序為 Discord Bot、n8n、Discord Webhook。使用 n8n 時會傳送 `idempotency_key`、完整摘要與可直接發送的訊息；同一次排程只會走一條通知路徑，避免重複推播。
+
+## 完整 Discord Bot
+
+Discord Webhook 只能推送訊息；`scripts/discord_bot.py` 則是一個真正的互動 Bot，不需要讀取一般聊天內容，所有操作都透過 Slash Commands：
+
+| 指令 | 功能 |
+|---|---|
+| `/today` | 查看今日熱量、蛋白質、碳水、脂肪與剩餘量 |
+| `/goal` | 查看或設定每日營養目標 |
+| `/log` | 解析自然語言餐點，使用按鈕確認後才保存 |
+| `/recommend` | 依剩餘營養、收藏與實際使用次數推薦食物 |
+| `/favorite` | 加入或移除常吃食物 |
+| `/ask` | 查詢 RAG，回答附文件頁碼 |
+| `/nutriflow_help` | 顯示可用指令 |
+
+建立方式：
+
+1. 在 [Discord Developer Portal](https://discord.com/developers/applications) 建立 Application 與 Bot。
+2. Installation 使用 `applications.commands` 與 `bot` scopes；Bot 只需要 `Send Messages` 和 `Embed Links` 權限。
+3. 開啟 Discord Developer Mode，取得測試伺服器的 Guild ID 與通知頻道的 Channel ID。
+4. 複製 `k8s/secret.example.yaml` 為已被 `.gitignore` 排除的 `k8s/secret.yaml`，填入 `discord-bot-token`、`discord-guild-id`、`discord-channel-id` 和 API Key。
+5. 套用 Secret 並部署 Bot：
+
+```bash
+kubectl apply -f k8s/secret.yaml
+DEPLOY_DISCORD_BOT=1 ./scripts/deploy_kind.sh
+kubectl -n nutriflow logs deployment/nutriflow-discord-bot
+```
+
+設定 Guild ID 時，指令會同步到指定的測試伺服器，適合開發階段立即驗證。未設定時會註冊為 Global Commands，Discord 端可能需要較長時間才顯示。
+
+每天 21:00 的主動摘要仍由 Kubernetes CronJob 負責。若 Secret 同時提供 Bot Token 和 Channel ID，CronJob 會使用 Bot 身分發送；否則才依序降級到 n8n 或 Discord Webhook。Bot token 不可提交到 GitHub，若曾公開必須立即在 Developer Portal 重設。
 
 MVP 使用 SQLite，因此 API 維持一個 replica。需要水平擴展時，下一步會改為 PostgreSQL/pgvector，並把 PDF 索引工作拆成 Kubernetes Job。
 

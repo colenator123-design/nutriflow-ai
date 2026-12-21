@@ -331,8 +331,8 @@ def build():
         ("Meal DB", "當日飲食紀錄", .72, INK),
         ("K8s CronJob", "定時觸發摘要", 3.2, GREEN),
         ("NutriFlow API", "計算已吃／剩餘營養", 5.68, BLUE),
-        ("n8n", "格式化、條件分流", 8.16, ORANGE),
-        ("Discord", "推送提醒", 10.64, INK),
+        ("Discord Bot", "Slash Commands＋確認按鈕", 8.16, ORANGE),
+        ("Discord", "互動查詢＋每日推送", 10.64, INK),
     ]
     for i, (title, body, x, color) in enumerate(nodes):
         if i < len(nodes)-1:
@@ -341,8 +341,8 @@ def build():
         add_text(slide, title, x + .12, 2.58, 1.6, .3, 16, color, True, PP_ALIGN.CENTER)
         add_text(slide, body, x + .12, 3.04, 1.6, .44, 11, GRAY, False, PP_ALIGN.CENTER)
     add_box(slide, .95, 4.64, 11.45, 1.12, INK, INK)
-    add_text(slide, "不是只會『傳一則訊息』", 1.25, 4.9, 2.65, .34, 17, MINT, True)
-    add_text(slide, "n8n 可加入條件判斷、重試、人工審核、不同通路與 idempotency，避免重複推播。", 3.75, 4.86, 8.15, .43, 17, WHITE, True)
+    add_text(slide, "不只是『傳一則訊息』", 1.25, 4.9, 2.65, .34, 17, MINT, True)
+    add_text(slide, "7 個 Slash Commands 可查詢、設定、記錄與推薦；n8n 仍保留為選用工作流層。", 3.75, 4.86, 8.15, .43, 17, WHITE, True)
 
     # 11 — K8s architecture
     slide = new_slide(prs, "Kubernetes 部署：把 API、模型、資料與排程分開管理", "Kubernetes", 11)
@@ -399,8 +399,8 @@ def build():
     slide = new_slide(prs, "目前做到什麼程度：用可重現的結果回答", "Verification", 13)
     metrics = [
         ("69", "種人工核對食物"),
-        ("13", "個自動化測試"),
-        ("77%", "測試覆蓋率"),
+        ("14", "個自動化測試"),
+        ("79%", "測試覆蓋率"),
         ("0", "High / Critical 漏洞"),
     ]
     xs = [.76, 3.85, 6.94, 10.03]

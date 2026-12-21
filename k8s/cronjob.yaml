@@ -48,6 +48,18 @@ spec:
                       name: nutriflow-notifications
                       key: discord-webhook-url
                       optional: true
+                - name: DISCORD_BOT_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      name: nutriflow-notifications
+                      key: discord-bot-token
+                      optional: true
+                - name: DISCORD_CHANNEL_ID
+                  valueFrom:
+                    secretKeyRef:
+                      name: nutriflow-notifications
+                      key: discord-channel-id
+                      optional: true
               resources:
                 requests:
                   cpu: 25m

@@ -26,6 +26,7 @@ from app.food_service import (
     set_daily_targets,
     set_food_favorite,
     set_nutrient_targets,
+    smart_recommendations,
 )
 from app.schemas import (
     DailyTargetsUpdate,
@@ -88,6 +89,14 @@ def food_recommendations(
     limit: int = Query(default=8, ge=1, le=20),
 ) -> list[dict]:
     return recommend_foods(category, exclude, limit)
+
+
+@app.get("/api/foods/smart-recommendations")
+def food_smart_recommendations(
+    day: date = Query(default_factory=date.today),
+    limit: int = Query(default=5, ge=1, le=10),
+) -> list[dict]:
+    return smart_recommendations(day, limit)
 
 
 @app.put("/api/foods/{food_id}/favorite")

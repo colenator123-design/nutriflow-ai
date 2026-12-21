@@ -202,6 +202,14 @@ def test_favorites_and_usage_drive_recommendations() -> None:
         assert recommendations[0]["is_favorite"] is True
         assert recommendations[0]["use_count"] >= 1
 
+        smart = client.get(
+            "/api/foods/smart-recommendations?day=2026-12-21&limit=3"
+        )
+        assert smart.status_code == 200
+        assert len(smart.json()) == 3
+        assert all("reason" in food for food in smart.json())
+        assert all("recommendation_score" in food for food in smart.json())
+
 
 def test_frontend_does_not_render_rag_with_inner_html() -> None:
     source = Path("app/static/app.js").read_text(encoding="utf-8")
