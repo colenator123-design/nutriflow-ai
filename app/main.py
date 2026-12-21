@@ -139,7 +139,12 @@ def upload_document(file: UploadFile = File(...)) -> dict:
 
 @app.post("/api/knowledge/query", response_model=KnowledgeAnswer)
 def knowledge_query(payload: KnowledgeQuery) -> KnowledgeAnswer:
-    return answer_question(payload.question, payload.top_k, payload.use_llm)
+    return answer_question(
+        payload.question,
+        payload.top_k,
+        payload.use_llm,
+        payload.conversation_id,
+    )
 
 
 @app.post("/api/exchanges/calculate", response_model=ExchangeResult)

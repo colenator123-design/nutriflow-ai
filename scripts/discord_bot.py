@@ -18,7 +18,12 @@ GUILD_ID = os.getenv("DISCORD_GUILD_ID", "")
 class NutriFlowAPI:
     def __init__(self) -> None:
         headers = {"X-API-Key": API_KEY} if API_KEY else {}
-        self.client = httpx.AsyncClient(base_url=API_URL, headers=headers, timeout=45)
+        timeout = httpx.Timeout(150.0, connect=10.0)
+        self.client = httpx.AsyncClient(
+            base_url=API_URL,
+            headers=headers,
+            timeout=timeout,
+        )
 
     async def get(self, path: str, params: dict | None = None):  # type: ignore[no-untyped-def]
         response = await self.client.get(path, params=params)
@@ -286,7 +291,13 @@ async def favorite(
 async def ask(interaction: discord.Interaction, question: str) -> None:
     await interaction.response.defer(ephemeral=True)
     result = await api.post(
-        "/api/knowledge/query", {"question": question, "top_k": 4, "use_llm": True}
+        "/api/knowledge/query",
+        {
+            "question": question,
+            "top_k": 4,
+            "use_llm": True,
+            "conversation_id": f"discord:{interaction.user.id}",
+        },
     )
     citations = "\n".join(
         f"• {item['source_name']} 第 {item['page_number']} 頁"

@@ -75,6 +75,13 @@ CREATE TABLE IF NOT EXISTS food_preferences (
     last_used_at TEXT,
     FOREIGN KEY(food_id) REFERENCES foods(id) ON DELETE CASCADE
 );
+
+CREATE TABLE IF NOT EXISTS conversation_contexts (
+    conversation_id TEXT PRIMARY KEY,
+    last_question TEXT NOT NULL,
+    last_answer TEXT NOT NULL,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
 """
 
 

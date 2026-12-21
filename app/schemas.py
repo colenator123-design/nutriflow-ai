@@ -9,6 +9,7 @@ class KnowledgeQuery(BaseModel):
     question: str = Field(min_length=2, max_length=500)
     top_k: int = Field(default=4, ge=1, le=8)
     use_llm: bool = True
+    conversation_id: str | None = Field(default=None, min_length=1, max_length=100)
 
 
 class Citation(BaseModel):

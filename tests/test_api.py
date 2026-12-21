@@ -1,12 +1,15 @@
 from __future__ import annotations
 
+import http.client
 import io
+from dataclasses import replace
 from pathlib import Path
 
 from fastapi.testclient import TestClient
 from pypdf import PdfWriter
 from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 
+from app import document_service
 from app.config import settings
 from app.db import connect
 from app.main import app
@@ -101,6 +104,118 @@ def test_rag_returns_page_citation() -> None:
     assert result["citations"][0]["page_number"] == 10
     assert "70公克" in result["answer"]
     assert "60大卡" in result["answer"]
+
+
+def test_rag_follow_up_remembers_previous_answer(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    calls = []
+
+    def fake_answer(
+        question,
+        citations,
+        previous_question="",
+        previous_answer="",
+    ):  # type: ignore[no-untyped-def]
+        calls.append((question, previous_question, previous_answer))
+        return "可以考慮雞胸肉與鮪魚。" if previous_answer else "可以考慮雞蛋。"
+
+    monkeypatch.setattr(document_service, "_ollama_answer", fake_answer)
+    with TestClient(app) as client:
+        with connect() as connection:
+            connection.execute(
+                """
+                INSERT OR REPLACE INTO document_chunks
+                    (source_name, page_number, chunk_index, content)
+                VALUES (?, ?, ?, ?)
+                """,
+                (
+                    "蛋白質指南.pdf",
+                    3,
+                    0,
+                    "低脂蛋白質來源包括雞蛋、雞胸肉、鮪魚、蝦仁與豆腐。",
+                ),
+            )
+
+        first = client.post(
+            "/api/knowledge/query",
+            json={
+                "question": "有哪些脂肪較低的蛋白質來源？",
+                "conversation_id": "discord:test-user",
+            },
+        )
+        second = client.post(
+            "/api/knowledge/query",
+            json={
+                "question": "有沒有別的？",
+                "conversation_id": "discord:test-user",
+            },
+        )
+
+    assert first.status_code == 200
+    assert first.json()["answer"] == "可以考慮雞蛋。"
+    assert second.status_code == 200
+    assert second.json()["answer"] == "可以考慮雞胸肉與鮪魚。"
+    assert calls[1][1] == "有哪些脂肪較低的蛋白質來源？"
+    assert calls[1][2] == "可以考慮雞蛋。"
+
+
+def test_rag_falls_back_when_ollama_disconnects(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    def disconnect(*args, **kwargs):  # type: ignore[no-untyped-def]
+        raise http.client.RemoteDisconnected("model restarted")
+
+    monkeypatch.setattr(
+        document_service,
+        "settings",
+        replace(settings, ollama_model="test-model"),
+    )
+    monkeypatch.setattr(document_service.urllib.request, "urlopen", disconnect)
+    with TestClient(app) as client:
+        with connect() as connection:
+            connection.execute(
+                """
+                INSERT OR REPLACE INTO document_chunks
+                    (source_name, page_number, chunk_index, content)
+                VALUES (?, ?, ?, ?)
+                """,
+                (
+                    "斷線測試.pdf",
+                    1,
+                    0,
+                    "斷線測試專用資料：毛豆屬於蛋白質來源。",
+                ),
+            )
+
+        response = client.post(
+            "/api/knowledge/query",
+            json={"question": "斷線測試專用資料說了什麼？"},
+        )
+
+    assert response.status_code == 200
+    assert response.json()["mode"] == "retrieval-only"
+    assert "逾時或無法回應" in response.json()["answer"]
+
+
+def test_follow_up_redacts_and_filters_previous_foods() -> None:
+    previous = """以下是建議：
+1. **蝦米**：低脂
+2. **鰹魚、鮪魚**：低脂
+"""
+    context = "蝦米、鰹魚、鮪魚、毛豆都列在文件中。"
+    redacted = document_service._redact_recommended_foods(context, previous)
+    assert "蝦米" not in redacted
+    assert "鰹魚" not in redacted
+    assert "鮪魚" not in redacted
+    assert "毛豆" in redacted
+
+    generated = """其他選項如下：
+1. **蝦米**：重複項目
+2. **毛豆**：每份蛋白質 7 公克
+3. **黑豆**：每份蛋白質 7 公克
+"""
+    result = document_service._format_numbered_answer(generated, previous)
+    assert result is not None
+    assert "蝦米" not in result
+    assert "毛豆" in result
+    assert "黑豆" in result
 
 
 def test_rejects_fake_pdf() -> None:

@@ -42,7 +42,7 @@ n8n 負責把技術服務接到業務流程，例如條件判斷、重試、人�
 
 ### 10. 你怎麼測這個系統？
 
-目前 18 個 pytest，約 79% coverage。涵蓋健康檢查、代換、脂肪差異、口語解析、模糊單位、PDF 驗證、餐點 CRUD、刪除後資料一致性、營養目標、常吃推薦、Discord 摘要、台灣時區、頁碼引用、API Key 與 XSS。K8s 另外實測 Pod Ready、PVC Bound、模型 Job、摘要 Job 與完整 RAG。
+目前 21 個 pytest，約 82% coverage。涵蓋健康檢查、代換、脂肪差異、口語解析、模糊單位、PDF 驗證、餐點 CRUD、刪除後資料一致性、營養目標、常吃推薦、Discord 摘要、短期對話追問、重複建議過濾、Ollama 斷線降級、台灣時區、頁碼引用、API Key 與 XSS。K8s 另外實測 Pod Ready、PVC Bound、模型 Job、摘要 Job 與完整 RAG。
 
 ## 深入技術題
 

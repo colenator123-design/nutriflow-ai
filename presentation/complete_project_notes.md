@@ -518,6 +518,8 @@ Discord Bot 是非同步程式。等待 API 時不應卡住整個 Bot；AsyncCli
 
 雖然 Discord 可以辨識每位使用者，但目前資料庫還沒有 `user_id`，所以目標、紀錄與收藏仍是全伺服器共用。這是單人 MVP，不應宣稱已支援多人資料隔離。
 
+文件問答是例外：`/ask` 會以 Discord User ID 保存各自上一輪問題與回答，30 分鐘內可以追問「有沒有別的？」。系統只保留一輪，避免 Prompt 無限增長；這是短期上下文，不等於完整聊天歷史。
+
 ---
 
 ## 17. 排程與自動通知
@@ -708,7 +710,7 @@ High 或 Critical finding 會讓 CI 失敗。不能只說「有掃描」，還�
 
 ## 23. 測試策略
 
-目前有 18 個 pytest，應用程式 coverage 約 79%。
+目前有 21 個 pytest，應用程式 coverage 約 82%。
 
 涵蓋：
 
@@ -725,6 +727,7 @@ High 或 Critical finding 會讓 CI 失敗。不能只說「有掃描」，還�
 - API Key。
 - 前端不使用 `innerHTML`。
 - Discord 摘要格式與通知優先順序。
+- Discord 文件問答的上一輪上下文與避免重複回答。
 - Asia/Taipei 跨日日期。
 
 ### 為什麼不追求 100% coverage？
@@ -794,7 +797,10 @@ API 維持一個 replica。擴充順序應是：先改 PostgreSQL / pgvector，�
 11. Docker 改成 `uv.lock --frozen` 與兩階段建置。
 12. Runtime image 約由 101.9 MB 降至 64.4 MB。
 13. 補上投影片產生器的 `python-pptx` 開發依賴。
-14. 測試由 14 個增加到 18 個。
+14. 第一輪健檢將測試由 14 個增加到 18 個。
+15. `/ask` 加入依 Discord 使用者區分、30 分鐘有效的上一輪對話記憶。
+16. 修正「蛋白質」中的「蛋」被誤認成雞蛋的字串比對問題。
+17. Discord API 等待上限由 45 秒提高到 150 秒，避免本機 LLM 尚未完成時提前中斷。
 
 ---
 

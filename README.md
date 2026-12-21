@@ -15,6 +15,7 @@ NutriFlow AI 是一個以可信營養文件為依據的飲食助理。它把「�
 - 收藏常吃食物，並依收藏與實際記錄次數優先推薦。
 - 由 Kubernetes CronJob 將每日摘要送到 n8n 或 Discord。
 - 提供完整 Discord Bot：Slash Commands、餐點確認按鈕、營養摘要與個人化推薦。
+- Discord 文件問答保留每位使用者上一輪內容，可理解「有沒有別的」等 30 分鐘內的接續追問。
 - 使用 Docker、Kubernetes、GitHub Actions 和 Trivy 建立部署與安全掃描流程。
 
 > 本專案用於飲食紀錄與軟體工程展示，不提供疾病診斷、治療或個人醫療營養處方。
@@ -129,7 +130,7 @@ uv run ruff check app scripts tests
 uv run pytest --cov=app --cov-fail-under=70
 ```
 
-目前有 18 個測試，涵蓋健康檢查、食物代換、不同脂肪分類提示、自然語言解析、模糊單位、PDF 檔頭與可擷取文字驗證、飲食 CRUD、刪除後偏好一致性、營養目標、常吃食物推薦、Discord 摘要與通知、台灣時區、RAG 頁碼引用、API Key 與前端 XSS 防護。
+目前有 21 個測試，涵蓋健康檢查、食物代換、不同脂肪分類提示、自然語言解析、模糊單位、PDF 檔頭與可擷取文字驗證、飲食 CRUD、刪除後偏好一致性、營養目標、常吃食物推薦、Discord 摘要與通知、短期對話追問、重複建議過濾、Ollama 斷線降級、台灣時區、RAG 頁碼引用、API Key 與前端 XSS 防護。
 
 ## Docker
 
@@ -190,6 +191,8 @@ Discord Webhook 只能推送訊息；`scripts/discord_bot.py` 則是一個真正
 | `/favorite` | 加入或移除常吃食物 |
 | `/ask` | 查詢 RAG，回答附文件頁碼 |
 | `/nutriflow_help` | 顯示可用指令 |
+
+`/ask` 會依 Discord User ID 保存上一輪問題與回答 30 分鐘，因此可以接著詢問「有沒有別的？」；只保留一輪，避免上下文無限增長。Bot 或 API 呼叫不會把其他使用者的問答混入目前對話。
 
 建立方式：
 

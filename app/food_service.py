@@ -209,6 +209,21 @@ NUMBER_WORDS = {
 }
 
 
+def find_food_mention(text: str, candidate: str) -> int:
+    """Find a food name while avoiding known lexical false positives."""
+
+    start = 0
+    while True:
+        position = text.find(candidate, start)
+        if position < 0:
+            return -1
+        # 「蛋」是雞蛋的別名，但「蛋白質」描述的是營養素，不是雞蛋。
+        if candidate == "蛋" and text.startswith("蛋白質", position):
+            start = position + len(candidate)
+            continue
+        return position
+
+
 def _amount_before(text: str, start: int, food: dict) -> tuple[float, str, float]:
     prefix = text[max(0, start - 18) : start]
     numeric = re.search(
@@ -254,7 +269,7 @@ def parse_meal(text: str) -> MealParseResult:
         for candidate in sorted(
             [food["name"], *food["aliases"]], key=len, reverse=True
         ):
-            start = text.find(candidate)
+            start = find_food_mention(text, candidate)
             if start >= 0:
                 candidates.append((start, start + len(candidate), food, candidate))
                 break
