@@ -436,4 +436,17 @@ def initialize_database() -> None:
                     food["source_page"],
                 ),
             )
+        # Existing meal history predates personalized recommendations. Seed each
+        # food only once so old records influence ranking without double counting
+        # on later application starts.
+        connection.execute(
+            """
+            INSERT INTO food_preferences (food_id, use_count, last_used_at)
+            SELECT mi.food_id, COUNT(*), MAX(me.created_at)
+            FROM meal_items mi
+            JOIN meal_entries me ON me.id = mi.meal_entry_id
+            GROUP BY mi.food_id
+            ON CONFLICT(food_id) DO NOTHING
+            """
+        )
 
