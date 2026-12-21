@@ -355,12 +355,16 @@ FOOD_SEED.extend(
 @contextmanager
 def connect() -> Iterator[sqlite3.Connection]:
     settings.database_path.parent.mkdir(parents=True, exist_ok=True)
-    connection = sqlite3.connect(settings.database_path)
+    connection = sqlite3.connect(settings.database_path, timeout=10)
     connection.row_factory = sqlite3.Row
     connection.execute("PRAGMA foreign_keys = ON")
+    connection.execute("PRAGMA busy_timeout = 10000")
     try:
         yield connection
         connection.commit()
+    except Exception:
+        connection.rollback()
+        raise
     finally:
         connection.close()
 
@@ -368,6 +372,8 @@ def connect() -> Iterator[sqlite3.Connection]:
 def initialize_database() -> None:
     settings.upload_dir.mkdir(parents=True, exist_ok=True)
     with connect() as connection:
+        connection.execute("PRAGMA journal_mode = WAL")
+        connection.execute("PRAGMA synchronous = NORMAL")
         connection.executescript(SCHEMA)
         chunk_columns = {
             row["name"]

@@ -22,6 +22,7 @@ class Settings:
     api_key: str = os.getenv("NUTRIFLOW_API_KEY", "")
     max_upload_bytes: int = int(os.getenv("MAX_UPLOAD_BYTES", str(10 * 1024 * 1024)))
     max_pdf_pages: int = int(os.getenv("MAX_PDF_PAGES", "100"))
+    timezone: str = os.getenv("NUTRIFLOW_TIMEZONE", "Asia/Taipei")
 
 
 settings = Settings()

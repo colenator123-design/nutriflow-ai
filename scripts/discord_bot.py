@@ -1,12 +1,12 @@
 from __future__ import annotations
 
 import os
-from datetime import date
 
 import discord
 import httpx
 from discord import app_commands
 
+from app.time_utils import local_today
 from scripts.discord_common import NUTRIENT_LABELS
 
 API_URL = os.getenv("NUTRIFLOW_API_URL", "http://nutriflow-api:8000").rstrip("/")
@@ -35,12 +35,24 @@ class NutriFlowAPI:
         response.raise_for_status()
         return response.json()
 
+    async def close(self) -> None:
+        await self.client.aclose()
+
 
 api = NutriFlowAPI()
+
+
+class NutriFlowDiscordClient(discord.Client):
+    async def close(self) -> None:
+        if not api.client.is_closed:
+            await api.close()
+        await super().close()
+
+
 intents = discord.Intents.default()
 intents.message_content = False
 intents.members = False
-client = discord.Client(intents=intents)
+client = NutriFlowDiscordClient(intents=intents)
 tree = app_commands.CommandTree(client)
 commands_synced = False
 
@@ -98,7 +110,7 @@ class MealConfirmation(discord.ui.View):
             return
         await interaction.response.defer(ephemeral=True)
         payload = {
-            "eaten_at": date.today().isoformat(),
+            "eaten_at": local_today().isoformat(),
             "meal_name": self.meal_name,
             "raw_text": self.raw_text,
             "items": [
@@ -118,6 +130,15 @@ class MealConfirmation(discord.ui.View):
         for child in self.children:
             child.disabled = True  # type: ignore[attr-defined]
         await interaction.response.edit_message(content="已取消，不會寫入飲食紀錄。", view=self)
+
+    async def on_error(
+        self,
+        interaction: discord.Interaction,
+        error: Exception,
+        item: discord.ui.Item,
+    ) -> None:
+        await send_interaction_error(interaction, friendly_error(error))
+        print(f"Discord meal confirmation error: {error!r}")
 
 
 @client.event
@@ -149,7 +170,7 @@ async def on_interaction(interaction: discord.Interaction) -> None:
 @tree.command(name="today", description="查看今天的營養攝取、剩餘量與超標狀態")
 async def today(interaction: discord.Interaction) -> None:
     await interaction.response.defer(ephemeral=True)
-    summary = await api.get("/api/meals/daily", {"day": date.today().isoformat()})
+    summary = await api.get("/api/meals/daily", {"day": local_today().isoformat()})
     await interaction.followup.send(embed=summary_embed(summary), ephemeral=True)
 
 
@@ -229,7 +250,7 @@ async def recommend(interaction: discord.Interaction) -> None:
     await interaction.response.defer(ephemeral=True)
     foods = await api.get(
         "/api/foods/smart-recommendations",
-        {"day": date.today().isoformat(), "limit": 5},
+        {"day": local_today().isoformat(), "limit": 5},
     )
     lines = [
         f"**{index}. {food['name']}**｜{food['serving_amount']:g}{food['serving_unit']}／份\n"
@@ -293,21 +314,34 @@ async def help_command(interaction: discord.Interaction) -> None:
 async def command_error(
     interaction: discord.Interaction, error: app_commands.AppCommandError
 ) -> None:
-    message = "操作失敗，請稍後再試。"
-    if isinstance(error, app_commands.CommandInvokeError) and isinstance(
-        error.original, httpx.HTTPStatusError
-    ):
-        try:
-            detail = error.original.response.json().get("detail")
-            if detail:
-                message = str(detail)
-        except ValueError:
-            pass
-    if interaction.response.is_done():
-        await interaction.followup.send(message, ephemeral=True)
-    else:
-        await interaction.response.send_message(message, ephemeral=True)
+    await send_interaction_error(interaction, friendly_error(error))
     print(f"Discord command error: {error!r}")
+
+
+def friendly_error(error: Exception) -> str:
+    original = error.original if isinstance(error, app_commands.CommandInvokeError) else error
+    if isinstance(original, httpx.HTTPStatusError):
+        try:
+            detail = original.response.json().get("detail")
+            if detail:
+                return str(detail)
+        except (AttributeError, ValueError):
+            pass
+    if isinstance(original, httpx.RequestError):
+        return "目前無法連線到飲食服務，請稍後再試。"
+    return "操作失敗，請稍後再試。"
+
+
+async def send_interaction_error(
+    interaction: discord.Interaction, message: str
+) -> None:
+    try:
+        if interaction.response.is_done():
+            await interaction.followup.send(message, ephemeral=True)
+        else:
+            await interaction.response.send_message(message, ephemeral=True)
+    except discord.HTTPException as response_error:
+        print(f"Unable to deliver Discord error response: {response_error!r}")
 
 
 def main() -> None:

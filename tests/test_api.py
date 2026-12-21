@@ -5,6 +5,7 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 from pypdf import PdfWriter
+from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 
 from app.config import settings
 from app.db import connect
@@ -112,7 +113,7 @@ def test_rejects_fake_pdf() -> None:
     assert "不是有效的 PDF" in response.json()["detail"]
 
 
-def test_accepts_small_real_pdf() -> None:
+def test_rejects_pdf_without_extractable_text() -> None:
     buffer = io.BytesIO()
     writer = PdfWriter()
     writer.add_blank_page(width=100, height=100)
@@ -122,8 +123,41 @@ def test_accepts_small_real_pdf() -> None:
             "/api/documents/upload",
             files={"file": ("notes.pdf", buffer.getvalue(), "application/pdf")},
         )
+    assert response.status_code == 400
+    assert "沒有可擷取的文字" in response.json()["detail"]
+
+
+def test_accepts_small_text_pdf() -> None:
+    buffer = io.BytesIO()
+    writer = PdfWriter()
+    page = writer.add_blank_page(width=300, height=200)
+    font = DictionaryObject(
+        {
+            NameObject("/Type"): NameObject("/Font"),
+            NameObject("/Subtype"): NameObject("/Type1"),
+            NameObject("/BaseFont"): NameObject("/Helvetica"),
+        }
+    )
+    font_reference = writer._add_object(font)
+    page[NameObject("/Resources")] = DictionaryObject(
+        {
+            NameObject("/Font"): DictionaryObject(
+                {NameObject("/F1"): font_reference}
+            )
+        }
+    )
+    content = DecodedStreamObject()
+    content.set_data(b"BT /F1 12 Tf 20 100 Td (Nutrition notes) Tj ET")
+    page[NameObject("/Contents")] = writer._add_object(content)
+    writer.write(buffer)
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/documents/upload",
+            files={"file": ("notes.pdf", buffer.getvalue(), "application/pdf")},
+        )
     assert response.status_code == 200
     assert response.json()["pages"] == 1
+    assert response.json()["chunks"] == 1
 
 
 def test_ambiguous_household_unit_requires_confirmation() -> None:
@@ -209,6 +243,32 @@ def test_favorites_and_usage_drive_recommendations() -> None:
         assert len(smart.json()) == 3
         assert all("reason" in food for food in smart.json())
         assert all("recommendation_score" in food for food in smart.json())
+
+
+def test_deleting_meal_restores_food_usage_count() -> None:
+    with TestClient(app) as client:
+        before = next(
+            food for food in client.get("/api/foods").json() if food["name"] == "白飯"
+        )["use_count"]
+        meal = client.post(
+            "/api/meals",
+            json={
+                "eaten_at": "2026-12-22",
+                "meal_name": "早餐",
+                "raw_text": "40克白飯",
+                "items": [{"food_name": "白飯", "amount": 40}],
+            },
+        ).json()
+        after_create = next(
+            food for food in client.get("/api/foods").json() if food["name"] == "白飯"
+        )["use_count"]
+        assert after_create == before + 1
+
+        assert client.delete(f"/api/meals/{meal['id']}").status_code == 204
+        after_delete = next(
+            food for food in client.get("/api/foods").json() if food["name"] == "白飯"
+        )["use_count"]
+        assert after_delete == before
 
 
 def test_frontend_does_not_render_rag_with_inner_html() -> None:

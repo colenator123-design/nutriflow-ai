@@ -129,7 +129,7 @@ uv run ruff check app scripts tests
 uv run pytest --cov=app --cov-fail-under=70
 ```
 
-目前有 14 個測試，涵蓋健康檢查、食物代換、不同脂肪分類提示、自然語言解析、模糊單位、PDF 檔頭驗證、飲食 CRUD、營養目標、常吃食物推薦、Discord 摘要格式、RAG 頁碼引用、API Key 與前端 XSS 防護。
+目前有 18 個測試，涵蓋健康檢查、食物代換、不同脂肪分類提示、自然語言解析、模糊單位、PDF 檔頭與可擷取文字驗證、飲食 CRUD、刪除後偏好一致性、營養目標、常吃食物推薦、Discord 摘要與通知、台灣時區、RAG 頁碼引用、API Key 與前端 XSS 防護。
 
 ## Docker
 
@@ -237,7 +237,7 @@ DEPLOY_OLLAMA=0 ./scripts/deploy_kind.sh
 
 發現 High/Critical 問題時 pipeline 會失敗，必須修正或留下有依據的例外說明。
 
-本機已使用 Trivy 0.77.0 實際驗證：repository scan 為 0 個 High/Critical 漏洞、0 misconfiguration、0 Secret；最終 `nutriflow-ai:api-key-v1` image scan 也是 0 個 High/Critical 漏洞與 0 Secret。
+本機已使用 Trivy 0.77.0 實際驗證：repository scan 為 0 個 High/Critical 漏洞、0 misconfiguration、0 Secret；最新兩階段 runtime image scan 也是 0 個 High/Critical 漏洞與 0 Secret。
 
 完整的本機品質與安全檢查可重複執行：
 

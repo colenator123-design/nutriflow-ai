@@ -30,6 +30,11 @@ spec:
               env:
                 - name: NUTRIFLOW_API_URL
                   value: http://nutriflow-api:8000
+                - name: NUTRIFLOW_TIMEZONE
+                  valueFrom:
+                    configMapKeyRef:
+                      name: nutriflow-config
+                      key: NUTRIFLOW_TIMEZONE
                 - name: N8N_WEBHOOK_URL
                   valueFrom:
                     secretKeyRef:

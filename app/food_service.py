@@ -337,9 +337,32 @@ def create_meal(payload: MealCreate) -> dict:
 
 def delete_meal(meal_id: int) -> None:
     with connect() as connection:
+        affected_foods = connection.execute(
+            "SELECT DISTINCT food_id FROM meal_items WHERE meal_entry_id = ?",
+            (meal_id,),
+        ).fetchall()
         cursor = connection.execute("DELETE FROM meal_entries WHERE id = ?", (meal_id,))
         if cursor.rowcount == 0:
             raise HTTPException(status_code=404, detail="找不到這筆飲食紀錄")
+        for row in affected_foods:
+            connection.execute(
+                """
+                UPDATE food_preferences
+                SET use_count = (
+                        SELECT COUNT(*)
+                        FROM meal_items
+                        WHERE food_id = ?
+                    ),
+                    last_used_at = (
+                        SELECT MAX(me.created_at)
+                        FROM meal_items mi
+                        JOIN meal_entries me ON me.id = mi.meal_entry_id
+                        WHERE mi.food_id = ?
+                    )
+                WHERE food_id = ?
+                """,
+                (row["food_id"], row["food_id"], row["food_id"]),
+            )
 
 
 def _base_category(category: str) -> str:

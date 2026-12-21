@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import secrets
 from contextlib import asynccontextmanager
 from datetime import date
@@ -40,6 +41,9 @@ from app.schemas import (
     MealParseResult,
     NutrientTargetsUpdate,
 )
+from app.time_utils import local_today
+
+logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
@@ -93,7 +97,7 @@ def food_recommendations(
 
 @app.get("/api/foods/smart-recommendations")
 def food_smart_recommendations(
-    day: date = Query(default_factory=date.today),
+    day: date = Query(default_factory=local_today),
     limit: int = Query(default=5, ge=1, le=10),
 ) -> list[dict]:
     return smart_recommendations(day, limit)
@@ -121,9 +125,16 @@ def upload_document(file: UploadFile = File(...)) -> dict:
     destination.write_bytes(content)
     try:
         return import_pdf(destination, filename)
-    except Exception as error:
+    except ValueError as error:
         destination.unlink(missing_ok=True)
         raise HTTPException(status_code=400, detail=f"PDF 解析失敗：{error}") from error
+    except Exception as error:
+        destination.unlink(missing_ok=True)
+        logger.exception("PDF import failed for %s", filename)
+        raise HTTPException(
+            status_code=400,
+            detail="PDF 解析失敗，請確認檔案未損壞且包含可擷取的文字",
+        ) from error
 
 
 @app.post("/api/knowledge/query", response_model=KnowledgeAnswer)
@@ -152,7 +163,7 @@ def meal_delete(meal_id: int) -> None:
 
 
 @app.get("/api/meals/daily")
-def meal_daily(day: date = Query(default_factory=date.today)) -> dict:
+def meal_daily(day: date = Query(default_factory=local_today)) -> dict:
     return daily_summary(day)
 
 
