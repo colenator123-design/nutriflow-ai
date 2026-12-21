@@ -45,6 +45,12 @@ spec:
                   name: nutriflow-notifications
                   key: discord-guild-id
                   optional: true
+            - name: DISCORD_CHANNEL_ID
+              valueFrom:
+                secretKeyRef:
+                  name: nutriflow-notifications
+                  key: discord-channel-id
+                  optional: true
           resources:
             requests:
               cpu: 25m

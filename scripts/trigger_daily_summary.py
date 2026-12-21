@@ -41,7 +41,13 @@ if discord_bot_token and discord_channel_id:
     post_json(
         f"https://discord.com/api/v10/channels/{discord_channel_id}/messages",
         {"content": message, "allowed_mentions": {"parse": []}},
-        {"Authorization": f"Bot {discord_bot_token}"},
+        {
+            "Authorization": f"Bot {discord_bot_token}",
+            "User-Agent": (
+                "DiscordBot (https://github.com/"
+                "colenator123-design/nutriflow-ai, 1.0)"
+            ),
+        },
     )
     print("Daily summary delivered by Discord bot")
 elif n8n_webhook:
