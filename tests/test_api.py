@@ -73,9 +73,16 @@ def test_parse_natural_language_meal() -> None:
             "/api/meals/parse",
             json={"text": "早餐吃80克白飯和60克雞胸肉"},
         )
+        oats_response = client.post(
+            "/api/meals/parse",
+            json={"text": "早餐吃40克燕麥"},
+        )
     items = {item["food_name"]: item for item in response.json()["items"]}
     assert items["白飯"]["servings"] == 2
     assert items["雞胸肉"]["servings"] == 2
+    oats = oats_response.json()["items"][0]
+    assert oats["food_name"] == "麥片"
+    assert oats["servings"] == 2
 
 
 def test_rag_returns_page_citation() -> None:
