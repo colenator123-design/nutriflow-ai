@@ -10,7 +10,7 @@ kube() {
   kubectl --context "${KUBE_CONTEXT}" "$@"
 }
 
-for command_name in docker kind kubectl; do
+for command_name in kind kubectl; do
   if ! command -v "${command_name}" >/dev/null 2>&1; then
     echo "Required command not found: ${command_name}" >&2
     exit 1
@@ -52,12 +52,7 @@ rollback() {
 
 trap rollback ERR
 
-echo "Preparing ${IMAGE_NAME}"
-if [[ "${SKIP_IMAGE_PULL:-0}" != "1" ]]; then
-  docker pull "${IMAGE_NAME}"
-fi
-kind load docker-image "${IMAGE_NAME}" --name "${CLUSTER_NAME}"
-
+echo "Deploying ${IMAGE_NAME}"
 kube -n "${NAMESPACE}" set image deployment/nutriflow-api api="${IMAGE_NAME}"
 kube -n "${NAMESPACE}" set image deployment/nutriflow-discord-bot bot="${IMAGE_NAME}"
 kube -n "${NAMESPACE}" set image cronjob/nutriflow-daily-summary summary="${IMAGE_NAME}"

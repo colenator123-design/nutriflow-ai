@@ -74,7 +74,7 @@ IMAGE_NAME=ghcr.io/colenator123-design/nutriflow-ai:<commit-sha> \
 
 1. 確認必要指令、叢集與 workload 存在。
 2. 記住目前三個 workload 使用的 image。
-3. 下載 GHCR image 並載入 kind node。
+3. 將 workload 更新成 GHCR 上的 commit SHA image，由 Kubernetes node 下載正確平台版本。
 4. 更新 API、Discord Bot 與 CronJob。
 5. 等待兩個 Deployment rollout 完成。
 6. 從 API Pod 內呼叫 `/health`。
