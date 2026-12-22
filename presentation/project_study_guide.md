@@ -2,6 +2,21 @@
 
 ## 先記住這張心智圖
 
+```mermaid
+flowchart LR
+    U[使用者] --> W[網頁]
+    U --> D[Discord Bot]
+    W --> A[FastAPI]
+    D --> A
+    A --> F[food_service<br/>精確計算]
+    A --> R[document_service<br/>Hybrid RAG]
+    F --> S[(SQLite)]
+    R --> S
+    R --> O[Ollama<br/>文字整理]
+    K[K8s CronJob] --> A
+    K --> N[Discord / n8n 通知]
+```
+
 ```text
 使用者
   ↓
@@ -13,6 +28,8 @@ FastAPI：驗證、分流、回傳
 ```
 
 你要能用自己的話說：**為什麼要分成這四條路。**
+
+閱讀方式：先沿著 `使用者 → FastAPI` 看請求怎麼進來，再看它為什麼分到 `food_service` 或 `document_service`。SQLite 是資料真值與狀態，Ollama 不是資料庫，也不負責精確計算。
 
 ## 讀程式的順序
 
@@ -28,6 +45,7 @@ FastAPI：驗證、分流、回傳
 
 1. `app/food_service.py`：69 種食物資料如何查詢、如何判斷分類、如何換算份數。
 2. `app/document_service.py`：PDF 如何切段、關鍵字與 embedding 如何算分、何時呼叫 Ollama。
+3. 特別追一次 `/ask`：「低脂蛋白質有哪些？」→「有沒有別的？」；觀察 `conversation_id`、短期記憶、遮蔽舊食物與輸出過濾。
 
 目標：能解釋為什麼精確食物問題不直接走 LLM。
 
@@ -43,7 +61,7 @@ FastAPI：驗證、分流、回傳
 
 ## 30 秒版本
 
-NutriFlow 是一個可信飲食 RAG 助理。我把 PDF 文件問答、精確食物代換與飲食追蹤分開：RAG 負責找證據，Python 根據人工核對資料計算，LLM 只整理文字。系統以 FastAPI 開發，實際部署到本機 Kubernetes，並用 CronJob、n8n、GitHub Actions 和 Trivy完成工作流與安全檢查。
+我自己是健美選手，平常換食材時常要重翻教練給的代換表，再自己計算份量，所以我做了 NutriFlow。實作後我發現 AI 可能看錯表格數字，因此讓 AI 負責找資料和解釋，精確換算則交給核對過的資料與程式。使用者可以記錄餐點、查看剩餘營養並接收每日摘要；我也補上測試與部署流程，讓它不只是 Demo，而是真的可以運作。
 
 ## 3 分鐘版本
 
@@ -74,5 +92,6 @@ NutriFlow 是一個可信飲食 RAG 助理。我把 PDF 文件問答、精確食
 - [ ] 我能說明 Trivy 掃描的位置與 CI 失敗條件。
 - [ ] 我能誠實說出三個限制與下一步。
 - [ ] 我準備好模型暫時失效時的降級答案。
+- [ ] 我能畫出 `/ask` 如何載入上一輪、重新檢索並避免重複。
 - [ ] 我能把這套方法類比到群聯內部文件或研發流程。
 

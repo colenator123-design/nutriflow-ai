@@ -6,11 +6,11 @@
 
 ## 1. 一句話介紹
 
-NutriFlow AI 是一個以可信營養文件為依據的飲食助理：RAG 負責找資料，LLM 負責整理文字，Python 與結構化資料負責精確計算，網頁和 Discord 則提供不同的使用入口。
+NutriFlow AI 是我從健美備賽的實際需求出發，為了減少反覆查表、手算份量和整理每日飲食而做的 AI 飲食助理。
 
 ### 30 秒面試版本
 
-> 我做了一個 AI 飲食管理系統。一般 LLM 很會理解問題，但可能把營養欄位或數字看錯，所以我沒有讓模型負責所有工作。PDF 問答會先透過 RAG 找到相關段落，再由本機 Ollama 整理並附上頁碼；精確食物份量與代換則由人工核對資料和 Python 計算。使用者可以從網頁或 Discord 記錄餐點、查看剩餘營養與接收每日摘要。部署上使用 Docker、Kubernetes、GitHub Actions 和 Trivy，讓服務可測試、可重現並有基本安全檢查。
+> 我自己是健美選手，教練會給我食物代換表，但每次想換食材，都要重新翻 PDF、查份量再手算，很花時間，所以我做了這套 AI 飲食管理系統。開發時我發現，AI 雖然很會整理文字，卻可能看錯表格欄位或數字，因此我讓 AI 負責找資料和解釋，精確換算則交給核對過的資料與程式。現在使用者可以從網頁或 Discord 記錄餐點、查看今天還能吃多少，也能收到每日摘要。最後我再補上測試、部署與安全檢查，讓它不只是展示，而是一個真的能穩定使用的專案。
 
 ---
 
@@ -44,6 +44,50 @@ NutriFlow AI 是一個以可信營養文件為依據的飲食助理：RAG 負責
 
 ## 3. 整體架構
 
+先看這張圖。實線代表產品執行時的資料流，虛線代表部署與品質檢查，不要把所有元件都誤認為同一條使用者請求。
+
+```mermaid
+flowchart LR
+    User[使用者]
+    Web[網頁前端]
+    Discord[Discord]
+    Bot[Discord Bot]
+    API[FastAPI API]
+    Food[food_service<br/>精確計算與紀錄]
+    Doc[document_service<br/>PDF 與 RAG]
+    DB[(SQLite + PVC<br/>食物、紀錄、文件、短期對話)]
+    Ollama[Ollama<br/>Embedding + LLM]
+    Cron[Kubernetes CronJob<br/>每日摘要]
+    Notify[Discord / n8n]
+    CI[GitHub Actions<br/>Ruff + pytest + Trivy]
+    Image[Docker Image]
+    K8s[Kubernetes]
+
+    User --> Web --> API
+    User --> Discord --> Bot --> API
+    API --> Food --> DB
+    API --> Doc
+    Doc --> DB
+    Doc --> Ollama
+    Cron --> API
+    Cron --> Notify
+    CI -.檢查與建置.-> Image
+    Image -.部署.-> K8s
+    K8s -.執行.-> API
+    K8s -.執行.-> Bot
+    K8s -.執行.-> Ollama
+    K8s -.排程.-> Cron
+```
+
+### 看圖時先分成四層
+
+1. **入口層**：網頁與 Discord 負責接收使用者操作。
+2. **應用層**：FastAPI 分流；`food_service` 做確定性計算，`document_service` 做文件問答。
+3. **資料與模型層**：SQLite 保存真值與狀態，Ollama 只負責 Embedding 和文字整理。
+4. **部署與自動化層**：Kubernetes 執行服務與排程，GitHub Actions／Trivy 在交付前檢查品質。
+
+如果面試官只給 30 秒，畫 `Web／Discord → FastAPI → SQLite／Ollama` 即可；有時間再補 CronJob、CI/CD 與 PVC。
+
 ```text
 使用者
   ├─ 網頁（HTML / CSS / JavaScript）
@@ -63,7 +107,8 @@ NutriFlow AI 是一個以可信營養文件為依據的飲食助理：RAG 負責
                ├─ 食物真值
                ├─ PDF chunks / embeddings
                ├─ 飲食紀錄
-               └─ 目標與偏好
+               ├─ 目標與偏好
+               └─ 每位 Discord 使用者的短期問答狀態
 
 部署層：Docker → Kubernetes
 自動化：CronJob → Discord / n8n
@@ -400,6 +445,34 @@ pypdf 逐頁擷取文字
 
 RAG 是 Retrieval-Augmented Generation：先檢索，再生成。
 
+### 一般問題與接續追問的完整流程
+
+```mermaid
+flowchart TD
+    Q[Discord /ask 問題] --> Defer[Bot 先 defer<br/>避免 Discord 判定逾時]
+    Defer --> API[POST /api/knowledge/query<br/>附 conversation_id]
+    API --> Follow{是否為短追問？<br/>例如：有沒有別的}
+    Follow -- 否 --> Query[使用目前問題檢索]
+    Follow -- 是 --> Load[載入 30 分鐘內<br/>上一輪問題與回答]
+    Load --> Root[沿用原始問題重新檢索]
+    Query --> Retrieve[關鍵字 + Embedding 評分]
+    Root --> Retrieve
+    Retrieve --> Expand[查詢詞擴充<br/>例如低脂 → 脂肪 3 公克以下]
+    Expand --> Dedupe[移除重複文件片段]
+    Dedupe --> Redact{有上一輪答案？}
+    Redact -- 否 --> LLM[Ollama 根據文件整理答案]
+    Redact -- 是 --> Hide[從參考內容遮掉<br/>已推薦食物]
+    Hide --> LLM
+    LLM --> Available{模型正常回應？}
+    Available -- 是 --> Filter[程式再次過濾重複項目<br/>最多保留 4 項]
+    Available -- 否 --> Fallback[retrieval-only<br/>回傳原始來源與頁碼]
+    Filter --> Save[保存本輪短期對話狀態]
+    Fallback --> Save
+    Save --> Reply[Bot 回覆使用者]
+```
+
+這張圖最重要的地方是：**追問不只是把上一輪文字再丟給模型。** 系統會用上一輪的原始主題重新檢索，並在模型前後各做一次排除，避免小型模型忽略「不要重複」的指令。
+
 ```text
 使用者問題
    ↓
@@ -519,6 +592,16 @@ Discord Bot 是非同步程式。等待 API 時不應卡住整個 Bot；AsyncCli
 雖然 Discord 可以辨識每位使用者，但目前資料庫還沒有 `user_id`，所以目標、紀錄與收藏仍是全伺服器共用。這是單人 MVP，不應宣稱已支援多人資料隔離。
 
 文件問答是例外：`/ask` 會以 Discord User ID 保存各自上一輪問題與回答，30 分鐘內可以追問「有沒有別的？」。系統只保留一輪，避免 Prompt 無限增長；這是短期上下文，不等於完整聊天歷史。
+
+### `/ask` 的短期記憶怎麼運作？
+
+1. Bot 將 `discord:{user_id}` 當成 `conversation_id` 傳給 FastAPI。
+2. API 在 `conversation_contexts` 找該使用者最近一輪問題與回答。
+3. 只有問題很短且包含「別的、其他、還有」等追問訊號時，才沿用上一輪主題。
+4. 超過 30 分鐘視為新問題，不再沿用舊狀態。
+5. 不同 User ID 使用不同資料列，因此 A 的文件問答不會進入 B 的 Prompt。
+
+這是文件問答的隔離，不代表餐點、目標與收藏已經完成多人隔離；這兩件事面試時要分開說。
 
 ---
 
@@ -651,7 +734,7 @@ Pod 被替換時，其內部檔案會消失。PVC 用來保存 SQLite、PDF uplo
 
 ## 21. CI/CD 與 GitHub Actions
 
-每次 push 或 pull request：
+每次 push 或 pull request 都會先執行 CI：
 
 ```text
 checkout 原始碼
@@ -669,6 +752,18 @@ Docker build
 Trivy image scan
 ```
 
+只有 push 到 `main` 且前面全部通過，才繼續執行 Continuous Delivery：
+
+```text
+建立 amd64 + arm64 image
+      ↓
+推送 commit SHA image 到 GHCR
+      ↓
+產生已測試、已掃描且可部署的版本
+      ↓
+由使用者決定何時部署到本機 kind
+```
+
 ### CI 是什麼？
 
 持續整合：每次修改後自動檢查程式是否仍可合併。
@@ -677,7 +772,11 @@ Trivy image scan
 
 持續交付或部署：檢查通過後，自動產出或部署到環境。
 
-目前專案有完整 CI 和 kind 部署腳本，但還沒有自動部署到公開正式環境，所以不要宣稱已有 Production CD。
+目前 CD 採用 Continuous Delivery，而不是 Continuous Deployment。`main` 通過後會自動發布不可變的 commit SHA image，但本機 kind 的更新保留人工確認。
+
+原因是這是單人使用、面試展示，而且部署目標位於可能休眠的個人 Mac；每次 push 都自動重啟 API 和 Bot 沒有足夠價值，常駐 self-hosted runner 反而增加安全風險。
+
+面試時可以說「完成 CI 與 Continuous Delivery，部署到本機 Kubernetes 前保留人工確認」，但不要說成已完成公開 Production 的全自動部署。
 
 ---
 
@@ -797,10 +896,15 @@ API 維持一個 replica。擴充順序應是：先改 PostgreSQL / pgvector，�
 11. Docker 改成 `uv.lock --frozen` 與兩階段建置。
 12. Runtime image 約由 101.9 MB 降至 64.4 MB。
 13. 補上投影片產生器的 `python-pptx` 開發依賴。
-14. 第一輪健檢將測試由 14 個增加到 18 個。
+14. 第一輪健檢將測試由 14 個增加到 18 個，後續功能與容錯測試再增加到 21 個。
 15. `/ask` 加入依 Discord 使用者區分、30 分鐘有效的上一輪對話記憶。
 16. 修正「蛋白質」中的「蛋」被誤認成雞蛋的字串比對問題。
 17. Discord API 等待上限由 45 秒提高到 150 秒，避免本機 LLM 尚未完成時提前中斷。
+18. 查詢「低脂」時擴充成文件使用的「脂肪 3 公克以下」，改善生活用語與文件用語的落差。
+19. 相同 PDF 內容在不同檔名下只保留一份 Citation，避免 Top K 被重複頁面占滿。
+20. 追問時先遮掉上一輪食物，模型輸出後再過濾一次，讓「不要重複」成為程式保證。
+21. 限制本機模型輸出長度與選項數，降低 CPU 推論逾時與句子中途截斷。
+22. 補上 Ollama `RemoteDisconnected` 等連線例外；模型故障時改為 retrieval-only，而不是 API 500。
 
 ---
 

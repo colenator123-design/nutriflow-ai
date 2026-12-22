@@ -229,14 +229,41 @@ DEPLOY_OLLAMA=0 ./scripts/deploy_kind.sh
 
 本機已實際驗證：API 與 Ollama Deployment 均為 `1/1 Ready`、兩個 PVC 為 `Bound`、模型下載 Job 與手動摘要 Job 均成功完成，API Pod 能透過 Ollama Service 產生附頁碼的 RAG 回答。
 
-## CI/CD 與 Trivy
+## CI、Continuous Delivery 與 Trivy
 
-`.github/workflows/ci.yml` 在 push 和 pull request 時執行：
+`.github/workflows/ci.yml` 提供 CI 與 Continuous Delivery。
 
-1. 安裝依賴並執行 pytest。
-2. 使用 Trivy 掃描 Python 依賴、Secret 和 Kubernetes/Docker misconfiguration。
-3. 建立 Docker image。
-4. 掃描 image 中的 High/Critical 漏洞。
+Pull Request 與所有 push 都會先執行 CI：
+
+1. 使用鎖定版本安裝依賴。
+2. 執行 Ruff 與 pytest，coverage 不得低於 70%。
+3. 使用 Trivy 掃描 Python 依賴、Secret 和 Kubernetes／Docker misconfiguration。
+4. 建立 Docker image 並掃描 High／Critical 漏洞。
+
+只有 push 到 `main` 且 CI 全部通過，才會繼續執行 Delivery：
+
+1. 建立 `linux/amd64` 與 `linux/arm64` image。
+2. 將 commit SHA 與 `main` tag 推送到 GitHub Container Registry。
+3. 產生一個已測試、已掃描且隨時可以部署的版本。
+
+真正更新本機 kind 由使用者決定時機，再執行 `scripts/deploy_release.sh`。腳本會更新 API、Discord Bot 與 CronJob、等待 rollout、呼叫 `/health`，失敗時恢復上一版 image。
+
+```mermaid
+flowchart LR
+    Change[Push / Pull Request] --> Test[Ruff + pytest]
+    Change --> Scan[Trivy + Docker build]
+    Test --> Gate{全部通過？}
+    Scan --> Gate
+    Gate -- 否 --> Stop[停止 pipeline]
+    Gate -- PR --> Done[允許審查與合併]
+    Gate -- main push --> GHCR[發布多架構 image 到 GHCR]
+    GHCR --> Ready[可部署版本準備完成]
+    Ready -.人工確認.-> Kind[更新本機 kind Kubernetes]
+    Kind --> Health[Rollout + health check]
+    Health -- 失敗 --> Rollback[恢復上一版 image]
+```
+
+之所以保留人工部署，是因為 kind 位於個人 Mac、不是公開 Production；電腦可能休眠，而且每次 push 都重啟 Bot 沒有實際價值。設定與操作方式請看 [CI 與版本發布說明](docs/cicd_setup.md)。
 
 發現 High/Critical 問題時 pipeline 會失敗，必須修正或留下有依據的例外說明。
 
@@ -253,9 +280,11 @@ DEPLOY_OLLAMA=0 ./scripts/deploy_kind.sh
 `presentation/` 保留了這個專案的完整設計說明：
 
 - `NutriFlow_AI_群聯二面.pptx`：可直接編輯的專案簡報與架構圖。
+- `complete_project_notes.md`：從程式結構、資料流、RAG 到部署的完整新手教學版，包含系統與追問流程架構圖。
 - `speaker_notes.md`：逐頁口頭講稿。
 - `interview_qa.md`：常見技術追問與回答方向。
 - `project_study_guide.md`：程式閱讀順序、Demo 流程與自我檢查表。
+- `technical_issues_and_roadmap.md`：實際遇過的技術問題、解法、學習重點與分級擴充方向。
 
 簡報可由 `presentation/build_deck.py` 重新產生；該腳本需要 `python-pptx`。
 
